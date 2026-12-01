@@ -390,7 +390,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   <div class="brand">
     <div class="chop-mark">妥</div>
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-11-13-v3</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-01-v1</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -444,6 +444,11 @@ body.off-view-payment .off-filing-col { display: none !important; }
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
       Followup
       <span class="sidebar-badge" id="followupBadge" style="display:none;">0</span>
+    </div>
+    <div class="sidebar-item" data-mode="brfee">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+      BR Fee
+      <span class="sidebar-badge" id="brBadge" style="display:none;">0</span>
     </div>
     <div class="sidebar-item" data-mode="messages">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -594,6 +599,27 @@ body.off-view-payment .off-filing-col { display: none !important; }
       <div id="healthSkipped" style="margin-top:14px;"></div>
     </div>
 
+    <!-- BR Fee View -->
+    <div id="brView" class="page-view" style="display:none;">
+      <div class="page-view-head">
+        <h2>💳 BR Fee 商業登記費</h2>
+        <p>追蹤 RO 係我哋嘅 HK 公司，BR fee 繳咗未。到期日喺 Client Info 手動填；RO 名單同開始月份喺 Settings 設定。</p>
+      </div>
+      <div id="brStats" class="stats" style="margin-bottom:12px;"></div>
+      <div id="brNotice" style="margin-bottom:12px;"></div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
+        <div id="brPills" class="filter-pills"></div>
+        <input type="text" id="brSearch" placeholder="搜尋公司 / BR# …" style="padding:7px 12px;border:1px solid var(--hair-dark);border-radius:8px;min-width:200px;">
+        <span id="brCount" style="font-size:12px;color:var(--slate);"></span>
+      </div>
+      <div class="table-wrap" style="padding:0;background:var(--card);border-radius:10px;border:1px solid var(--hair);">
+        <table style="min-width:1000px;">
+          <thead><tr><th style="padding:12px 16px;">公司 Company</th><th>BR#</th><th>到期 Due</th><th>狀態 Status</th><th>繳費日 Paid</th><th>金額 Amount</th><th>方式 Method</th><th>客戶已還 Client Settled</th><th>備註 Note</th><th></th></tr></thead>
+          <tbody id="brTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Settings View -->
     <div id="settingsView" class="page-view" style="display:none;">
       <div class="page-view-head">
@@ -601,6 +627,11 @@ body.off-view-payment .off-filing-col { display: none !important; }
         <p>比較少用、或者一次性嘅工具，收埋喺呢度，唔阻住日常用嘅畫面。</p>
       </div>
       <div class="settings-tool-grid">
+        <div class="settings-tool-card">
+          <div class="settings-tool-title">💳 BR Fee：我哋嘅 RO</div>
+          <p>揀邊啲 RO 係我哋，呢啲公司嘅 BR fee 由我哋繳，會出現喺 BR Fee 頁。</p>
+          <button class="btn-secondary-outline" id="btnBrSettings">設定 Open</button>
+        </div>
         <div class="settings-tool-card">
           <div class="settings-tool-title">🧹 合併相似名稱</div>
           <p>搵出Secretary/RO寫法唔同、但可能係同一個人嘅記錄，一次過統一。</p>
@@ -1120,6 +1151,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
       <div><label>Secretary</label><input type="text" list="secretaryList" id="cl_secretary" placeholder="e.g. WISDOM"></div>
       <div><label>RO</label><input type="text" list="roList" id="cl_ro" placeholder="e.g. CLIENT"></div>
       <div><label>Incorporation Date 成立日期</label><input type="text" class="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="cl_incorpDate"></div>
+      <div><label>BR 到期日 BR Fee Due（手動）</label><input type="text" class="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="cl_brDue"></div>
       <div class="full"><label>Annual Date 週年日</label>
         <div style="display:flex;gap:8px;">
           <select id="cl_annualMonth" style="flex:1;">
@@ -1134,6 +1166,42 @@ body.off-view-payment .off-filing-col { display: none !important; }
     <div class="modal-actions">
       <button class="btn-secondary" id="cancelClientModal">Cancel</button>
       <button class="btn-primary" id="saveClientBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="brOverlay">
+  <div class="modal" style="max-width:520px;">
+    <h2><span id="brModalTitle">💳 BR Fee</span><button id="closeBr">✕</button></h2>
+    <div class="form-grid">
+      <div class="full"><label>公司 Company</label><div id="br_company" style="font-weight:700;padding:6px 0;"></div></div>
+      <div><label>到期日 Due</label><input type="text" class="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="br_due"></div>
+      <div><label>狀態 Status</label><select id="br_status"><option value="Unpaid">未繳 Unpaid</option><option value="Paid">已繳 Paid</option></select></div>
+      <div><label>繳費日期 Paid Date</label><input type="text" class="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="br_paidDate"></div>
+      <div><label>金額 Amount (HK$)</label><input type="text" inputmode="decimal" id="br_amount" placeholder="e.g. 2200"></div>
+      <div><label>繳費方式 Method</label><select id="br_method"><option value="">—</option><option>Cheque</option><option>FPS</option><option>Online</option><option>Cash</option><option>Other</option></select></div>
+      <div><label>客戶已還款 Client Settled</label><select id="br_clientSettle"><option value="">—</option><option value="未付">未付</option><option value="已付">已付</option></select></div>
+      <div class="full"><label>備註 Note</label><input type="text" id="br_note"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="brDelete" style="margin-right:auto;color:#b3261e;">🗑 刪除此年</button>
+      <button class="btn-secondary" id="cancelBr">Cancel</button>
+      <button class="btn-primary" id="saveBr">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="brSettingsOverlay">
+  <div class="modal" style="max-width:480px;">
+    <h2><span>💳 BR Fee 設定</span><button id="closeBrSettings">✕</button></h2>
+    <label class="msg-field-label">我哋嘅 RO（可揀多個）</label>
+    <div id="brRoList" style="max-height:260px;overflow:auto;border:1px solid var(--hair);border-radius:8px;padding:8px 12px;"></div>
+    <label class="msg-field-label" style="margin-top:12px;">由邊個日期之後嘅到期日開始追蹤</label>
+    <input type="text" class="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="brStartInput">
+    <div style="font-size:12px;color:var(--slate);margin-top:6px;">例如 2026-12-01：喺呢日之前嘅到期日唔會追蹤；公司嘅 BR 到期日會自動推到呢日之後最近一次。</div>
+    <div class="wa-row" style="margin-top:16px;">
+      <button class="btn-secondary" id="cancelBrSettings" style="flex:1;">取消 Cancel</button>
+      <button class="btn-primary" id="saveBrSettings" style="flex:1;">儲存 Save</button>
     </div>
   </div>
 </div>
@@ -1189,6 +1257,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   let records = [];
   let deregRecords = [];
   let otherRecords = [];
+  let appSettings = [];
   let companies = [];
   let notes = [];
   let messageTemplates = [];
@@ -1205,10 +1274,10 @@ body.off-view-payment .off-filing-col { display: none !important; }
   const DIFF_LABEL = {companyEn:'Company', companyZh:'中文名', brNumber:'BR#/Company No.', group:'Group', code:'Code', jurisdiction:'Jurisdiction', secretary:'Secretary', ro:'RO',
     incorpDate:'Incorporation Date', annualMonth:'週年月', annualDay:'週年日', filingYear:'Filing Year', deadline:'Deadline', status:'Status', sent:'Sent', method:'Method',
     returned:'Returned', cr:'CR Date', reminders:'Reminders', lastReminded:'Last Reminded', notes:'Note', note:'Note', remark:'Remark', otherText:'Other Text', docTypes:'Doc Types',
-    completeDate:'Complete Date', dateOfMonth:'Date of Month', sentToClient:'Sent to Client', sentToIrd:'Sent to IRD', receipt:'Receipt', request88b:'Request 88B', nno:'NNO',
+    completeDate:'Complete Date', brDue:'BR 到期日', due:'Due', paidDate:'Paid Date', amount:'Amount', dateOfMonth:'Date of Month', sentToClient:'Sent to Client', sentToIrd:'Sent to IRD', receipt:'Receipt', request88b:'Request 88B', nno:'NNO',
     sentToCr:'Sent to CR', gazette:'Gazette', completed:'Completed', dueDate:'Due', clientSettle:'Client Settled', settled:'Settled', paymentMethod:'Payment Method'};
   const DIFF_LONG = new Set(['notes','note','remark','otherText']);
-  const DIFF_SKIP = new Set(['id','companyId','hIgnore','fuMuted','fuSnooze']);
+  const DIFF_SKIP = new Set(['id','companyId','hIgnore','fuMuted','fuSnooze','brFees']);
   const ITEM_NAME = {esFiling:'ES Filing', annualReturn:'AR Filing', esFilingPayment:'ES Payment', annualPayment:'AR Payment'};
   function diffRec(oldR, newR){
     const out = [];
@@ -1876,7 +1945,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-11-13-v3';
+  const APP_BUILD = '2026-12-01-v1';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -2169,13 +2238,14 @@ body.off-view-payment .off-filing-col { display: none !important; }
     return {url:(u||'').trim().replace(/\/+$/,'').replace(/\/rest\/v1$/,'').replace(/\/+$/,''), key:(k||'').trim()};
   }
   function cloudOn(){ const c = cloudCfg(); return !!(c.url && c.key); }
-  const CLOUD_COLS = ['records','deregRecords','otherRecords','companies','notes','messageTemplates','activityLogs'];
+  const CLOUD_COLS = ['records','deregRecords','otherRecords','companies','notes','messageTemplates','activityLogs','settings'];
   let cloudSnap = {};          // 'collection|id' -> JSON string as last synced with cloud
   let cloudBusy = false, cloudDirty = false, cloudReady = false, cloudLastOk = '';
   function cloudSetStatus(t, bad){ const el = document.getElementById('cloudStatus'); if(el){ el.textContent = t; el.style.color = bad ? '#b3261e' : ''; } }
-  function cloudGetState(){ return {records, deregRecords, otherRecords, companies, notes, messageTemplates, activityLogs}; }
+  function cloudGetState(){ return {records, deregRecords, otherRecords, companies, notes, messageTemplates, activityLogs, settings: appSettings}; }
   function cloudSetState(st){
     records = (st.records||[]).map(migrateComplianceItems);
+    appSettings = st.settings||[]; try{ localStorage.setItem('comsec-settings', JSON.stringify(appSettings)); }catch(e){}
     deregRecords = st.deregRecords||[]; otherRecords = st.otherRecords||[];
     companies = st.companies||[]; notes = st.notes||[]; messageTemplates = st.messageTemplates||[];
     activityLogs = (st.activityLogs||[]).sort((a,b)=> (b.time||'').localeCompare(a.time||'')).slice(0,1000);
@@ -2334,6 +2404,10 @@ body.off-view-payment .off-filing-col { display: none !important; }
       brNumber: data.brNumber||'', secretary: data.secretary||'', ro: data.ro||'',
       incorpDate: data.incorpDate||'', annualMonth: data.annualMonth||'', annualDay: data.annualDay||''
     };
+    const oldCo = idx>-1 ? companies[idx] : null;
+    const bd = data.brDue !== undefined ? data.brDue : (oldCo && oldCo.brDue) || '';
+    if(bd) co.brDue = bd;
+    if(oldCo && oldCo.brFees && oldCo.brFees.length) co.brFees = oldCo.brFees;
     if(idx>-1 && companies[idx].hIgnore && companies[idx].hIgnore.length) co.hIgnore = companies[idx].hIgnore;
     if(idx>-1) companies[idx] = co; else companies.push(co);
     return co.id;
@@ -2401,7 +2475,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
 
   // --- SIDEBAR / TOP-LEVEL PAGES ---
   let currentPage = 'annual'; 
-  const ALL_PAGE_IDS = ['modeContent','messagesView','notesView','logView','clientsView','calendarView','followupView','healthView','settingsView'];
+  const ALL_PAGE_IDS = ['modeContent','messagesView','notesView','logView','clientsView','calendarView','followupView','healthView','brView','settingsView'];
   function showPage(pageId){
     ALL_PAGE_IDS.forEach(id => { $('#'+id).style.display = (id===pageId) ? '' : 'none'; });
   }
@@ -2642,6 +2716,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
       else if(mode === 'calendar') showCalendarPage();
       else if(mode === 'followup') showFollowupPage();
       else if(mode === 'health') showHealthPage();
+      else if(mode === 'brfee') showBrPage();
       else if(mode === 'settings') showSettingsPage();
       else showModeContent(mode);
     });
@@ -2655,8 +2730,196 @@ body.off-view-payment .off-filing-col { display: none !important; }
     else if(currentPage === 'clients') renderClients();
     else if(currentPage === 'calendar') renderCalendar();
     else if(currentPage === 'followup') renderFollowupPage();
+    else if(currentPage === 'brfee') renderBrPage();
     else renderAppView();
   }
+
+
+  // --- BR FEE ---
+  const BR_DEFAULTS = {ourRO:['TST EAST'], brStart:'2026-12-01'};
+  function getAppSettings(){
+    const o = (appSettings||[]).find(x=>x && x.id==='app') || {};
+    return {ourRO: Array.isArray(o.ourRO) ? o.ourRO : BR_DEFAULTS.ourRO.slice(), brStart: o.brStart || BR_DEFAULTS.brStart};
+  }
+  async function saveAppSettings(obj){
+    appSettings = [{id:'app', ourRO: obj.ourRO, brStart: obj.brStart}];
+    try{ localStorage.setItem('comsec-settings', JSON.stringify(appSettings)); }catch(e){}
+    await cloudPush();
+  }
+  function brQualifies(co){
+    if(!co || (co.jurisdiction||'HK') !== 'HK') return false;
+    const ro = (co.ro||'').trim().toLowerCase(); if(!ro) return false;
+    return getAppSettings().ourRO.some(x=>String(x).trim().toLowerCase() === ro);
+  }
+  function brFirstDue(co){
+    let d = co.brDue; if(!d || !isValidDateStr(d)) return null;
+    const start = getAppSettings().brStart;
+    let n = 0; while(d < start && n++ < 200) d = addYearStr(d);
+    return d;
+  }
+  function ensureBrFees(){
+    let changed = false;
+    companies.forEach(co=>{
+      if(!brQualifies(co) || (co.brFees||[]).length) return;
+      const due = brFirstDue(co); if(!due) return;
+      co.brFees = [{year: due.slice(0,4), due, status:'Unpaid', paidDate:'', amount:'', method:'', clientSettle:'', note:''}];
+      changed = true;
+    });
+    return changed;
+  }
+  function brOpenFee(co){ return (co.brFees||[]).filter(f=>f.status!=='Paid').sort((a,b)=>(a.due||'').localeCompare(b.due||''))[0] || null; }
+  function brChip(r){
+    if(r.jurisdiction !== 'HK' || !r.companyId) return '';
+    const co = companies.find(c=>c.id===r.companyId); if(!co || !brQualifies(co)) return '';
+    const f = brOpenFee(co); if(!f) return '';
+    const d = daysUntil(f.due); if(d === null || d > 60) return '';
+    const bg = d < 0 ? '#fde7e5;color:#b3261e' : '#fff3cd;color:#7a5200';
+    return `<span class="cert-tag br-chip" data-co="${escHtml(co.id)}" data-year="${escHtml(f.year)}" title="BR fee 未繳，撳開處理" style="background:${bg};cursor:pointer;">💳 BR 未繳 ${escHtml((f.due||'').slice(5))}${d<0?' 逾期':''}</span>`;
+  }
+  document.addEventListener('click', e=>{
+    const c = e.target.closest && e.target.closest('.br-chip');
+    if(c){ e.stopPropagation(); e.preventDefault(); openBrModal(c.dataset.co, c.dataset.year); }
+  }, true);
+
+  let brFilter = 'open', brSearchQ = '';
+  function brRows(){
+    const rows = [];
+    companies.forEach(co=>{ if(!brQualifies(co)) return; (co.brFees||[]).forEach(f=> rows.push({co, f})); });
+    return rows;
+  }
+  function showBrPage(){
+    showPage('brView'); currentPage = 'brfee';
+    if(ensureBrFees()){ saveCompanies(); }
+    renderBrPage(); syncStickyHscroll();
+  }
+  function renderBrPage(){
+    const all = brRows();
+    const open = all.filter(x=>x.f.status!=='Paid');
+    const overdue = open.filter(x=>daysUntil(x.f.due) < 0).length;
+    const soon = open.filter(x=>{ const d=daysUntil(x.f.due); return d>=0 && d<=30; }).length;
+    const paid = all.filter(x=>x.f.status==='Paid').length;
+    const unsettled = all.filter(x=>x.f.status==='Paid' && x.f.clientSettle==='未付').length;
+    $('#brStats').innerHTML = [['open','',open.length,'未繳 Unpaid'],['overdue','overdue',overdue,'逾期 Overdue'],['soon','due',soon,'30日內到期'],['unsettled','',unsettled,'已繳·客戶未還'],['paid','done',paid,'已繳 Paid']]
+      .map(([k,c,n,l])=>`<div class="stat ${c} ${brFilter===k?'active':''}" data-k="${k}"><div class="stat-num">${n}</div><div class="stat-label">${l}</div></div>`).join('');
+    $('#brStats').querySelectorAll('.stat').forEach(el=>el.addEventListener('click', ()=>{ brFilter = brFilter===el.dataset.k ? 'all' : el.dataset.k; renderBrPage(); }));
+    $('#brPills').innerHTML = [['all','全部'],['open','未繳'],['paid','已繳']].map(([k,l])=>`<button class="filter-pill ${brFilter===k?'active':''}" data-k="${k}">${l}</button>`).join('');
+    $('#brPills').querySelectorAll('.filter-pill').forEach(b=>b.addEventListener('click', ()=>{ brFilter = b.dataset.k; renderBrPage(); }));
+    // companies that qualify but have no BR due date
+    const missing = companies.filter(c=>brQualifies(c) && (!c.brDue || !isValidDateStr(c.brDue)) && !(c.brFees||[]).length);
+    $('#brNotice').innerHTML = missing.length ? `<details style="background:#fff3cd;border:1px solid #f6d365;border-radius:8px;padding:8px 12px;font-size:13px;"><summary style="cursor:pointer;font-weight:600;">⚠ ${missing.length} 間符合 RO 嘅公司未填 BR 到期日（撳開睇名單）</summary><div style="margin-top:6px;line-height:1.9;">${missing.slice(0,300).map(c=>`<a href="#" class="br-fill" data-id="${escHtml(c.id)}" style="margin-right:12px;white-space:nowrap;">${escHtml(c.companyEn)}</a>`).join('')}</div></details>` : '';
+    $('#brNotice').querySelectorAll('.br-fill').forEach(a=>a.addEventListener('click', e=>{ e.preventDefault(); const c = companies.find(x=>x.id===a.dataset.id); if(c) openClientModal(c); }));
+    const q = brSearchQ.trim().toLowerCase();
+    let list = all.filter(x=>{
+      if(brFilter==='open' && x.f.status==='Paid') return false;
+      if(brFilter==='paid' && x.f.status!=='Paid') return false;
+      if(brFilter==='overdue' && !(x.f.status!=='Paid' && daysUntil(x.f.due)<0)) return false;
+      if(brFilter==='soon'){ const d = daysUntil(x.f.due); if(!(x.f.status!=='Paid' && d>=0 && d<=30)) return false; }
+      if(brFilter==='unsettled' && !(x.f.status==='Paid' && x.f.clientSettle==='未付')) return false;
+      if(q && ![x.co.companyEn,x.co.companyZh,x.co.brNumber,x.co.group,x.co.code].join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    list.sort((a,b)=>{ const ap = a.f.status==='Paid', bp = b.f.status==='Paid'; if(ap!==bp) return ap?1:-1; return ap ? (b.f.due||'').localeCompare(a.f.due||'') : (a.f.due||'').localeCompare(b.f.due||''); });
+    $('#brCount').textContent = `${list.length} 筆`;
+    $('#brTbody').innerHTML = list.length ? list.map(({co,f})=>{
+      const paidRow = f.status==='Paid';
+      const d = daysUntil(f.due);
+      const dueTxt = paidRow ? '' : (d===null ? '' : d<0 ? `<div style="color:#b3261e;font-size:12px;font-weight:700;">逾期 ${-d} 日</div>` : `<div style="color:var(--slate);font-size:12px;">${d} 日後</div>`);
+      return `<tr>
+        <td class="company-cell" style="padding-left:16px;"><div class="en">${escHtml(co.companyEn)}</div>${co.companyZh?`<div class="zh">${escHtml(co.companyZh)}</div>`:''}${co.group?`<div class="chip-row"><span class="group-tag">${escHtml(co.group)}</span></div>`:''}</td>
+        <td class="mono">${escHtml(co.brNumber||'')}</td>
+        <td><div class="mono">${escHtml(f.due||'')}</div>${dueTxt}</td>
+        <td>${paidRow?'<span class="status-chip Completed"><span class="stamp-dot">繳</span>Paid</span>':'<span class="status-chip Pending"><span class="stamp-dot">追</span>Unpaid</span>'}</td>
+        <td class="mono">${escHtml(f.paidDate||'')}</td>
+        <td class="mono">${f.amount?('$'+escHtml(f.amount)):''}</td>
+        <td>${escHtml(f.method||'')}</td>
+        <td>${f.clientSettle?escHtml(f.clientSettle):'<span style="color:var(--slate);">—</span>'}</td>
+        <td style="white-space:normal;max-width:180px;">${escHtml(f.note||'')}</td>
+        <td style="white-space:nowrap;"><button class="btn-secondary br-toggle" data-co="${escHtml(co.id)}" data-year="${escHtml(f.year)}" style="padding:5px 10px;font-size:12px;">${paidRow?'↩ 改未繳':'✓ 已繳'}</button> <button class="btn-secondary-outline br-edit" data-co="${escHtml(co.id)}" data-year="${escHtml(f.year)}" style="padding:5px 10px;font-size:12px;">✎</button></td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="10" style="text-align:center;padding:40px;color:var(--slate);">冇符合嘅記錄。如果預期有，請檢查 Settings 嘅「我哋嘅 RO」同公司嘅 BR 到期日。</td></tr>';
+    $('#brTbody').querySelectorAll('.br-edit').forEach(b=>b.addEventListener('click', ()=>openBrModal(b.dataset.co, b.dataset.year)));
+    $('#brTbody').querySelectorAll('.br-toggle').forEach(b=>b.addEventListener('click', ()=>brTogglePaid(b.dataset.co, b.dataset.year)));
+    updateSidebarBadges();
+  }
+  $('#brSearch').addEventListener('input', ()=>{ brSearchQ = $('#brSearch').value; renderBrPage(); });
+  function brFind(coId, year){ const co = companies.find(c=>c.id===coId); const f = co && (co.brFees||[]).find(x=>String(x.year)===String(year)); return {co, f}; }
+  function brRollNext(co, f){
+    const ny = String(+f.year + 1);
+    if((co.brFees||[]).some(x=>String(x.year)===ny)) return false;
+    co.brFees.push({year: ny, due: addYearStr(f.due), status:'Unpaid', paidDate:'', amount:'', method:'', clientSettle:'', note:''});
+    return true;
+  }
+  async function brTogglePaid(coId, year){
+    const {co, f} = brFind(coId, year); if(!f) return;
+    pushUndo();
+    const old = {...f};
+    if(f.status === 'Paid'){ f.status = 'Unpaid'; f.paidDate = ''; }
+    else { f.status = 'Paid'; if(!f.paidDate) f.paidDate = localToday(); }
+    const rolled = f.status==='Paid' ? brRollNext(co, f) : false;
+    logActivity('Edit BR Fee', `${co.companyEn} (${f.year})`, diffRec(old, f));
+    await saveCompanies(); renderBrPage();
+    showToast(f.status==='Paid' ? (rolled ? `已標示已繳，並自動建立 ${+f.year+1} 年` : '已標示已繳') : '已改回未繳');
+  }
+  let brEditing = null;
+  function openBrModal(coId, year){
+    const {co, f} = brFind(coId, year); if(!f) return;
+    brEditing = {coId, year};
+    $('#br_company').textContent = `${co.companyEn}${co.companyZh?'（'+co.companyZh+'）':''}  ·  ${f.year}`;
+    $('#br_due').value = f.due||''; $('#br_status').value = f.status==='Paid'?'Paid':'Unpaid';
+    $('#br_paidDate').value = f.paidDate||''; $('#br_amount').value = f.amount||'';
+    $('#br_method').value = f.method||''; $('#br_clientSettle').value = f.clientSettle||''; $('#br_note').value = f.note||'';
+    $('#brOverlay').classList.add('open');
+  }
+  function closeBrModal(){ $('#brOverlay').classList.remove('open'); brEditing = null; }
+  $('#closeBr').addEventListener('click', closeBrModal);
+  $('#cancelBr').addEventListener('click', closeBrModal);
+  $('#brDelete').addEventListener('click', async ()=>{
+    if(!brEditing) return; const {co, f} = brFind(brEditing.coId, brEditing.year); if(!f) return;
+    if(!confirm(`刪除 ${co.companyEn} ${f.year} 年嘅 BR fee 記錄？（可以用 Undo 復原）`)) return;
+    pushUndo(); logActivity('Delete BR Fee', `${co.companyEn} (${f.year})`);
+    co.brFees = co.brFees.filter(x=>x!==f);
+    await saveCompanies(); closeBrModal(); renderBrPage();
+  });
+  $('#saveBr').addEventListener('click', async ()=>{
+    if(!brEditing) return; const {co, f} = brFind(brEditing.coId, brEditing.year); if(!f) return;
+    const nd = $('#br_due').value.trim();
+    if(!nd || !isValidDateStr(nd)){ showToast('請填寫正確嘅到期日 YYYY-MM-DD'); return; }
+    const amt = $('#br_amount').value.trim().replace(/[$,\s]/g,'');
+    if(amt && isNaN(+amt)){ showToast('金額要係數字'); return; }
+    pushUndo();
+    const old = {...f};
+    f.due = nd; f.status = $('#br_status').value; f.paidDate = $('#br_paidDate').value.trim(); f.amount = amt;
+    f.method = $('#br_method').value; f.clientSettle = $('#br_clientSettle').value; f.note = $('#br_note').value.trim();
+    if(f.status==='Paid' && !f.paidDate) f.paidDate = localToday();
+    if(f.status!=='Paid') f.paidDate = '';
+    const rolled = f.status==='Paid' ? brRollNext(co, f) : false;
+    logActivity('Edit BR Fee', `${co.companyEn} (${f.year})`, diffRec(old, f));
+    await saveCompanies(); closeBrModal(); renderBrPage(); refreshCurrentView();
+    showToast(rolled ? `已儲存，並自動建立 ${+f.year+1} 年` : '已儲存 Saved');
+  });
+  // settings
+  $('#btnBrSettings').addEventListener('click', ()=>{
+    const cur = getAppSettings(); const cnt = {}, label = {};
+    companies.forEach(c=>{ if((c.jurisdiction||'HK')!=='HK') return; const r=(c.ro||'').trim(); if(!r) return; const k=r.toLowerCase(); cnt[k]=(cnt[k]||0)+1; label[k]=label[k]||r; });
+    cur.ourRO.forEach(r=>{ const k=String(r).trim().toLowerCase(); if(!label[k]){ label[k]=r; cnt[k]=0; } });
+    const keys = Object.keys(label).sort((a,b)=>label[a].localeCompare(label[b]));
+    const sel = new Set(cur.ourRO.map(r=>String(r).trim().toLowerCase()));
+    $('#brRoList').innerHTML = keys.length ? keys.map(k=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0;"><input type="checkbox" class="br-ro-chk" value="${escHtml(label[k])}" ${sel.has(k)?'checked':''}> ${escHtml(label[k])} <span style="color:var(--slate);font-size:12px;">(${cnt[k]} 間)</span></label>`).join('') : '<div style="color:var(--slate);">公司名冊未有 RO 資料</div>';
+    $('#brStartInput').value = cur.brStart;
+    $('#brSettingsOverlay').classList.add('open');
+  });
+  const closeBrSettings = ()=>$('#brSettingsOverlay').classList.remove('open');
+  $('#closeBrSettings').addEventListener('click', closeBrSettings);
+  $('#cancelBrSettings').addEventListener('click', closeBrSettings);
+  $('#saveBrSettings').addEventListener('click', async ()=>{
+    const start = $('#brStartInput').value.trim();
+    if(!start || !isValidDateStr(start)){ showToast('請填寫正確嘅開始日期 YYYY-MM-DD'); return; }
+    const ro = [...document.querySelectorAll('.br-ro-chk:checked')].map(c=>c.value);
+    logActivity('Edit BR Settings', 'RO: ' + (ro.join(', ')||'(無)'), `開始日期 ${start}`);
+    await saveAppSettings({ourRO: ro, brStart: start});
+    await saveCompanies();
+    closeBrSettings(); showToast('已儲存 Saved'); refreshCurrentView();
+  });
 
   // --- MESSAGES ---
   async function saveMessages(){
@@ -2994,6 +3257,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
     $('#cl_br').value = co?.brNumber || '';
     $('#cl_secretary').value = co?.secretary || '';
     $('#cl_ro').value = co?.ro || '';
+    $('#cl_brDue').value = co?.brDue || '';
     $('#cl_incorpDate').value = co?.incorpDate || '';
     $('#cl_annualMonth').value = co?.annualMonth || '';
     $('#cl_annualDay').value = co?.annualDay || '';
@@ -3018,6 +3282,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
       secretary: $('#cl_secretary').value.trim(),
       ro: $('#cl_ro').value.trim(),
       incorpDate: $('#cl_incorpDate').value.trim(),
+      brDue: $('#cl_brDue').value.trim(),
       annualMonth: $('#cl_annualMonth').value,
       annualDay: $('#cl_annualDay').value,
     };
@@ -3836,6 +4101,11 @@ body.off-view-payment .off-filing-col { display: none !important; }
       if(overdueCount > 0){ badge.textContent = overdueCount; badge.style.display = 'inline-block'; }
       else badge.style.display = 'none';
     }
+    const brB = $('#brBadge');
+    if(brB){
+      const n = companies.reduce((t,co)=> t + (brQualifies(co) ? (co.brFees||[]).filter(f=>f.status!=='Paid' && daysUntil(f.due) < 0).length : 0), 0);
+      if(n > 0){ brB.textContent = n; brB.style.display = 'inline-block'; } else brB.style.display = 'none';
+    }
     const fBadge = $('#followupBadge');
     if(fBadge){
       const fCount = getFollowupWorkItems(0).length;
@@ -3986,6 +4256,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
           ${r.companyZh ? `<div class="zh">${escHtml(r.companyZh)}</div>` : ''}
           <div class="chip-row">
             ${r.group ? `<span class="group-tag">${escHtml(r.group)}</span>` : ''}
+            ${brChip(r)}
             ${(!isHK && ai && ai.note) ? `<span class="cert-tag" style="background:#fff3cd;color:#7a5200;">📝 ${escHtml(ai.note)}</span>` : ''}
             ${coiN>0 ? `<span class="cert-tag">COI ×${coiN}</span>` : ''}
             ${gsN>0 ? `<span class="cert-tag">GS ×${gsN}</span>` : ''}
@@ -5265,7 +5536,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
     }
   });
 
-  (async function init(){ await loadData(); await loadLocalBackups(); await tryRestoreLinkedFile(); await cloudInit(); await tryRestoreBackupFolder(); showModeContent('annual'); setTimeout(writePeriodicFolderBackup, 60000); })();
+  (async function init(){ await loadData(); await loadLocalBackups(); await tryRestoreLinkedFile(); if(!cloudOn()){ try{ appSettings = JSON.parse(localStorage.getItem('comsec-settings')||'[]'); }catch(e){ appSettings = []; } } await cloudInit(); await tryRestoreBackupFolder(); showModeContent('annual'); setTimeout(writePeriodicFolderBackup, 60000); })();
 })();
 </script>
 </body>
