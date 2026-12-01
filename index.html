@@ -390,7 +390,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   <div class="brand">
     <div class="chop-mark">妥</div>
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-01-v1</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-01-v2</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -1191,6 +1191,19 @@ body.off-view-payment .off-filing-col { display: none !important; }
   </div>
 </div>
 
+<div class="overlay" id="brMissingOverlay">
+  <div class="modal" style="max-width:640px;">
+    <h2><span>✎ 填寫 BR 到期日</span><button id="closeBrMissing">✕</button></h2>
+    <div style="font-size:12.5px;color:var(--slate);margin-bottom:8px;">格式 YYYY-MM-DD（可以直接打 8 個數字，例如 20261215）。空白嘅會略過，之後可以再填。</div>
+    <input type="text" id="brMissingSearch" placeholder="搜尋公司 / BR# …" style="width:100%;padding:7px 12px;border:1px solid var(--hair-dark);border-radius:8px;margin-bottom:8px;">
+    <div id="brMissingList" style="max-height:52vh;overflow:auto;border:1px solid var(--hair);border-radius:8px;"></div>
+    <div class="wa-row" style="margin-top:14px;">
+      <button class="btn-secondary" id="cancelBrMissing" style="flex:1;">取消 Cancel</button>
+      <button class="btn-primary" id="saveBrMissing" style="flex:1;">儲存已填嘅 Save</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="brSettingsOverlay">
   <div class="modal" style="max-width:480px;">
     <h2><span>💳 BR Fee 設定</span><button id="closeBrSettings">✕</button></h2>
@@ -1945,7 +1958,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-01-v1';
+  const APP_BUILD = '2026-12-01-v2';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -2806,8 +2819,8 @@ body.off-view-payment .off-filing-col { display: none !important; }
     $('#brPills').querySelectorAll('.filter-pill').forEach(b=>b.addEventListener('click', ()=>{ brFilter = b.dataset.k; renderBrPage(); }));
     // companies that qualify but have no BR due date
     const missing = companies.filter(c=>brQualifies(c) && (!c.brDue || !isValidDateStr(c.brDue)) && !(c.brFees||[]).length);
-    $('#brNotice').innerHTML = missing.length ? `<details style="background:#fff3cd;border:1px solid #f6d365;border-radius:8px;padding:8px 12px;font-size:13px;"><summary style="cursor:pointer;font-weight:600;">⚠ ${missing.length} 間符合 RO 嘅公司未填 BR 到期日（撳開睇名單）</summary><div style="margin-top:6px;line-height:1.9;">${missing.slice(0,300).map(c=>`<a href="#" class="br-fill" data-id="${escHtml(c.id)}" style="margin-right:12px;white-space:nowrap;">${escHtml(c.companyEn)}</a>`).join('')}</div></details>` : '';
-    $('#brNotice').querySelectorAll('.br-fill').forEach(a=>a.addEventListener('click', e=>{ e.preventDefault(); const c = companies.find(x=>x.id===a.dataset.id); if(c) openClientModal(c); }));
+    $('#brNotice').innerHTML = missing.length ? `<div style="background:#fff3cd;border:1px solid #f6d365;border-radius:8px;padding:8px 12px;font-size:13px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><span style="font-weight:600;">⚠ ${missing.length} 間符合 RO 嘅公司未填 BR 到期日</span><button class="btn-secondary" id="btnBrMissing" style="padding:5px 12px;font-size:12px;">✎ 填寫 BR 到期日</button></div>` : '';
+    const bm = $('#btnBrMissing'); if(bm) bm.addEventListener('click', openBrMissing);
     const q = brSearchQ.trim().toLowerCase();
     let list = all.filter(x=>{
       if(brFilter==='open' && x.f.status==='Paid') return false;
@@ -2896,6 +2909,41 @@ body.off-view-payment .off-filing-col { display: none !important; }
     logActivity('Edit BR Fee', `${co.companyEn} (${f.year})`, diffRec(old, f));
     await saveCompanies(); closeBrModal(); renderBrPage(); refreshCurrentView();
     showToast(rolled ? `已儲存，並自動建立 ${+f.year+1} 年` : '已儲存 Saved');
+  });
+  // fill missing BR due dates (popup)
+  const brMissingVals = {};
+  function brMissingCos(){ return companies.filter(c=>brQualifies(c) && (!c.brDue || !isValidDateStr(c.brDue)) && !(c.brFees||[]).length); }
+  function renderBrMissing(){
+    const q = ($('#brMissingSearch').value||'').trim().toLowerCase();
+    const list = brMissingCos().filter(c=>!q || [c.companyEn,c.companyZh,c.brNumber].join(' ').toLowerCase().includes(q));
+    $('#brMissingList').innerHTML = list.length ? list.map(c=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--hair);">
+      <div style="flex:1;min-width:0;"><div style="font-weight:600;font-size:13px;">${escHtml(c.companyEn)}</div><div style="font-size:11.5px;color:var(--slate);">${escHtml(c.companyZh||'')} ${c.brNumber?'· BR# '+escHtml(c.brNumber):''}</div></div>
+      <input type="text" class="br-miss-in" data-id="${escHtml(c.id)}" value="${escHtml(brMissingVals[c.id]||'')}" placeholder="YYYY-MM-DD" maxlength="10" inputmode="numeric" style="width:130px;padding:6px 8px;border:1px solid var(--hair-dark);border-radius:6px;">
+    </div>`).join('') : '<div style="padding:24px;text-align:center;color:var(--slate);">冇需要填寫嘅公司 ✅</div>';
+    $('#brMissingList').querySelectorAll('.br-miss-in').forEach(inp=>inp.addEventListener('input', ()=>{
+      let v = inp.value.replace(/[^\d-]/g,'');
+      if(/^\d{8}$/.test(v)) v = v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6);
+      else if(/^\d{4}-?\d{2}$/.test(v) && !v.includes('-',5) && v.length===6 && inp.dataset.k!=='x') { /* leave */ }
+      inp.value = v; brMissingVals[inp.dataset.id] = v;
+    }));
+  }
+  function openBrMissing(){ $('#brMissingSearch').value=''; renderBrMissing(); $('#brMissingOverlay').classList.add('open'); }
+  const closeBrMissing = ()=>$('#brMissingOverlay').classList.remove('open');
+  $('#closeBrMissing').addEventListener('click', closeBrMissing);
+  $('#cancelBrMissing').addEventListener('click', closeBrMissing);
+  $('#brMissingSearch').addEventListener('input', renderBrMissing);
+  $('#saveBrMissing').addEventListener('click', async ()=>{
+    const ents = Object.entries(brMissingVals).filter(([id,v])=>v && v.trim());
+    const bad = ents.filter(([id,v])=>!/^\d{4}-\d{2}-\d{2}$/.test(v) || !isValidDateStr(v));
+    if(bad.length){ const c = companies.find(x=>x.id===bad[0][0]); showToast(`日期格式唔啱：${c?c.companyEn:''}「${bad[0][1]}」`); return; }
+    if(!ents.length){ closeBrMissing(); return; }
+    pushUndo(); let n = 0;
+    ents.forEach(([id,v])=>{ const c = companies.find(x=>x.id===id); if(c){ c.brDue = v; n++; } });
+    ents.forEach(([id])=>delete brMissingVals[id]);
+    logActivity('Set BR Due Dates', `${n} companies`);
+    ensureBrFees();
+    await saveCompanies(); closeBrMissing(); renderBrPage();
+    showToast(`已儲存 ${n} 間公司嘅 BR 到期日`);
   });
   // settings
   $('#btnBrSettings').addEventListener('click', ()=>{
