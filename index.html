@@ -390,7 +390,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   <div class="brand">
     <div class="chop-mark">妥</div>
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-01-v2</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-01-v3</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -631,6 +631,11 @@ body.off-view-payment .off-filing-col { display: none !important; }
           <div class="settings-tool-title">💳 BR Fee：我哋嘅 RO</div>
           <p>揀邊啲 RO 係我哋，呢啲公司嘅 BR fee 由我哋繳，會出現喺 BR Fee 頁。</p>
           <button class="btn-secondary-outline" id="btnBrSettings">設定 Open</button>
+        </div>
+        <div class="settings-tool-card">
+          <div class="settings-tool-title">🔔 每日到期提醒</div>
+          <p>每日第一次開 app 時，彈出 BR Fee 同 Annual 即將到期嘅事項。</p>
+          <select id="alertDaysSel" style="padding:7px 10px;border:1px solid var(--hair-dark);border-radius:8px;"><option value="3">3 日內到期</option><option value="7">7 日內到期</option><option value="14">14 日內到期</option></select>
         </div>
         <div class="settings-tool-card">
           <div class="settings-tool-title">🧹 合併相似名稱</div>
@@ -1188,6 +1193,14 @@ body.off-view-payment .off-filing-col { display: none !important; }
       <button class="btn-secondary" id="cancelBr">Cancel</button>
       <button class="btn-primary" id="saveBr">Save</button>
     </div>
+  </div>
+</div>
+
+<div class="overlay" id="dailyOverlay">
+  <div class="modal" style="max-width:600px;">
+    <h2><span id="dailyTitle">📅 今日要跟進</span><button id="closeDaily">✕</button></h2>
+    <div id="dailyBody" style="max-height:56vh;overflow:auto;"></div>
+    <div class="modal-actions"><button class="btn-primary" id="dailyOk">知道了</button></div>
   </div>
 </div>
 
@@ -1958,7 +1971,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-01-v2';
+  const APP_BUILD = '2026-12-01-v3';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -2715,7 +2728,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
     else if(type==='company'){ const c = companies.find(x=>x.id===id); if(c){ showClientsPage(); setActive('clients'); openClientModal(c); } }
   }
   function showHealthPage(){ showPage('healthView'); currentPage = 'health'; renderHealthPage(); syncStickyHscroll(); }
-  function showSettingsPage(){ showPage('settingsView'); currentPage = 'settings'; syncStickyHscroll(); }
+  function showSettingsPage(){ showPage('settingsView'); currentPage = 'settings'; syncAlertDaysSel(); syncStickyHscroll(); }
   document.querySelectorAll('.sidebar-item').forEach(item=>{
     item.addEventListener('click', ()=>{
       if(item.classList.contains('disabled')){ showToast('未推出 Coming soon'); return; }
@@ -2752,10 +2765,11 @@ body.off-view-payment .off-filing-col { display: none !important; }
   const BR_DEFAULTS = {ourRO:['TST EAST'], brStart:'2026-12-01'};
   function getAppSettings(){
     const o = (appSettings||[]).find(x=>x && x.id==='app') || {};
-    return {ourRO: Array.isArray(o.ourRO) ? o.ourRO : BR_DEFAULTS.ourRO.slice(), brStart: o.brStart || BR_DEFAULTS.brStart};
+    return {ourRO: Array.isArray(o.ourRO) ? o.ourRO : BR_DEFAULTS.ourRO.slice(), brStart: o.brStart || BR_DEFAULTS.brStart, alertDays: [3,7,14].includes(+o.alertDays) ? +o.alertDays : 7};
   }
   async function saveAppSettings(obj){
-    appSettings = [{id:'app', ourRO: obj.ourRO, brStart: obj.brStart}];
+    const cur = getAppSettings(); const m = {...cur, ...obj};
+    appSettings = [{id:'app', ourRO: m.ourRO, brStart: m.brStart, alertDays: m.alertDays}];
     try{ localStorage.setItem('comsec-settings', JSON.stringify(appSettings)); }catch(e){}
     await cloudPush();
   }
@@ -2968,6 +2982,54 @@ body.off-view-payment .off-filing-col { display: none !important; }
     await saveCompanies();
     closeBrSettings(); showToast('已儲存 Saved'); refreshCurrentView();
   });
+
+
+  // --- DAILY DUE POPUP ---
+  const DAILY_KEY = 'comsec-daily-popup';
+  function dailyItems(){
+    const N = getAppSettings().alertDays, out = [];
+    const inRange = d => d !== null && d >= 0 && d <= N;
+    records.forEach(r=>{
+      if(isCompletedOverall(r) || fuIsHidden(r)) return;
+      const pd = primaryDeadline(r); const d = daysUntil(pd.date);
+      if(inRange(d)) out.push({kind:'annual', id:r.id, name:r.companyEn||'', zh:r.companyZh||'', jur:r.jurisdiction||'', label:(pd.label||'Annual'), date:pd.date, d});
+    });
+    companies.forEach(co=>{
+      if(!brQualifies(co)) return;
+      (co.brFees||[]).forEach(f=>{ if(f.status==='Paid') return; const d = daysUntil(f.due); if(inRange(d)) out.push({kind:'br', id:co.id, year:f.year, name:co.companyEn||'', zh:co.companyZh||'', jur:'HK', label:'BR Fee', date:f.due, d}); });
+    });
+    out.sort((a,b)=> a.d-b.d || a.name.localeCompare(b.name));
+    return out;
+  }
+  function maybeDailyPopup(){
+    try{ if(localStorage.getItem(DAILY_KEY) === localToday()) return; }catch(e){}
+    if(document.querySelector('.overlay.open')) return;
+    const items = dailyItems(); if(!items.length) return;
+    const N = getAppSettings().alertDays, MAX = 40;
+    $('#dailyTitle').textContent = `📅 今日要跟進（${N} 日內到期，共 ${items.length} 項）`;
+    $('#dailyBody').innerHTML = items.slice(0,MAX).map((it,i)=>`<div class="followup-item" style="flex-wrap:wrap;">
+        <span class="fu-name">${escHtml(it.name)}${it.zh?` <span style="font-weight:400;color:var(--slate);font-size:12px;">${escHtml(it.zh)}</span>`:''}</span>
+        <span class="jurisdiction-badge ${it.jur}">${escHtml(it.label)}</span>
+        <span class="fu-when" style="min-width:110px;text-align:right;">${escHtml(it.date||'')} · ${it.d===0?'<b style="color:#b3261e;">今日</b>':it.d+' 日後'}</span>
+        <button class="btn-secondary-outline daily-open" data-i="${i}" style="padding:5px 10px;font-size:12px;">✎ 開啟</button>
+      </div>`).join('') + (items.length>MAX ? `<div style="padding:10px 14px;color:var(--slate);font-size:12.5px;">另有 ${items.length-MAX} 項，請到 Annual / BR Fee 頁睇。</div>` : '');
+    $('#dailyBody').querySelectorAll('.daily-open').forEach(b=>b.addEventListener('click', ()=>{
+      const it = items[+b.dataset.i]; closeDaily();
+      const setActive = mode => document.querySelectorAll('.sidebar-item').forEach(x=>x.classList.toggle('active', x.dataset.mode===mode));
+      if(it.kind==='annual'){ const r = records.find(x=>x.id===it.id); if(r){ showModeContent('annual'); setActive('annual'); openModal(r); } }
+      else { showBrPage(); setActive('brfee'); openBrModal(it.id, it.year); }
+    }));
+    $('#dailyOverlay').classList.add('open');
+  }
+  function closeDaily(){ $('#dailyOverlay').classList.remove('open'); try{ localStorage.setItem(DAILY_KEY, localToday()); }catch(e){} }
+  $('#closeDaily').addEventListener('click', closeDaily);
+  $('#dailyOk').addEventListener('click', closeDaily);
+  $('#alertDaysSel').addEventListener('change', async ()=>{
+    await saveAppSettings({alertDays: +$('#alertDaysSel').value});
+    logActivity('Edit Alert Days', `${$('#alertDaysSel').value} days`);
+    showToast('已儲存 Saved');
+  });
+  function syncAlertDaysSel(){ const el = $('#alertDaysSel'); if(el) el.value = String(getAppSettings().alertDays); }
 
   // --- MESSAGES ---
   async function saveMessages(){
@@ -5584,7 +5646,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
     }
   });
 
-  (async function init(){ await loadData(); await loadLocalBackups(); await tryRestoreLinkedFile(); if(!cloudOn()){ try{ appSettings = JSON.parse(localStorage.getItem('comsec-settings')||'[]'); }catch(e){ appSettings = []; } } await cloudInit(); await tryRestoreBackupFolder(); showModeContent('annual'); setTimeout(writePeriodicFolderBackup, 60000); })();
+  (async function init(){ await loadData(); await loadLocalBackups(); await tryRestoreLinkedFile(); if(!cloudOn()){ try{ appSettings = JSON.parse(localStorage.getItem('comsec-settings')||'[]'); }catch(e){ appSettings = []; } } await cloudInit(); await tryRestoreBackupFolder(); showModeContent('annual'); setTimeout(maybeDailyPopup, 800); setTimeout(writePeriodicFolderBackup, 60000); })();
 })();
 </script>
 </body>
