@@ -308,6 +308,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
 .cal-cell.is-today .cal-daynum{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--chop);color:#fff;}
 .cal-pill{font-size:11px;font-weight:600;padding:2px 6px;border-radius:4px;background:var(--navy-bg);color:var(--navy);border-left:3px solid var(--navy);white-space:normal;overflow-wrap:break-word;cursor:pointer;line-height:1.4;}
 .cal-pill.overdue{background:var(--red-bg);color:var(--chop-dark);border-left-color:var(--chop);}
+.cal-pill.br{background:#fff3cd;color:#7a5200;border-left-color:#d99100;}
 .cal-pill.BVI{background:#EFE3F0;color:#7A3E82;border-left-color:#7A3E82;}
 .cal-pill.Cayman{background:var(--cayman-bg);color:var(--cayman);border-left-color:var(--cayman);}
 .cal-more{display:none;}
@@ -390,7 +391,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   <div class="brand">
     <div class="chop-mark">妥</div>
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-01-v3</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-02-v1</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -612,9 +613,14 @@ body.off-view-payment .off-filing-col { display: none !important; }
         <input type="text" id="brSearch" placeholder="搜尋公司 / BR# …" style="padding:7px 12px;border:1px solid var(--hair-dark);border-radius:8px;min-width:200px;">
         <span id="brCount" style="font-size:12px;color:var(--slate);"></span>
       </div>
+      <div id="brBulkBar" style="display:none;align-items:center;gap:10px;padding:8px 14px;background:var(--navy-bg);border:1px solid var(--navy);border-radius:8px;margin-bottom:10px;font-size:13px;color:var(--navy);font-weight:600;">
+        <span id="brBulkCount">0 項已選</span>
+        <button class="btn-primary" id="btnBrBulkPaid" style="padding:6px 14px;font-size:12.5px;">✓ 批量標示已繳</button>
+        <button class="btn-secondary-outline" id="btnBrBulkClear" style="padding:6px 14px;font-size:12.5px;">取消選擇</button>
+      </div>
       <div class="table-wrap" style="padding:0;background:var(--card);border-radius:10px;border:1px solid var(--hair);">
         <table style="min-width:1000px;">
-          <thead><tr><th style="padding:12px 16px;">公司 Company</th><th>BR#</th><th>到期 Due</th><th>狀態 Status</th><th>繳費日 Paid</th><th>金額 Amount</th><th>方式 Method</th><th>客戶已還 Client Settled</th><th>備註 Note</th><th></th></tr></thead>
+          <thead><tr><th style="padding:12px 8px 12px 16px;width:28px;"><input type="checkbox" id="brChkAll"></th><th style="padding:12px 16px;">公司 Company</th><th>BR#</th><th>到期 Due</th><th>狀態 Status</th><th>繳費日 Paid</th><th>金額 Amount</th><th>方式 Method</th><th>客戶已還 Client Settled</th><th>備註 Note</th><th></th></tr></thead>
           <tbody id="brTbody"></tbody>
         </table>
       </div>
@@ -792,6 +798,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
 <div id="bulkBar" style="display:none; align-items:center; gap:10px; padding:8px 14px; background:var(--navy-bg); border:1px solid var(--navy); border-radius:8px; margin:0 28px 10px; font-size:13px; color:var(--navy); font-weight:600;">
   <span id="bulkCount">0 項已選</span>
   <button class="btn-primary" id="btnBulkComplete" style="padding:6px 14px; font-size:12.5px;">✓ 批量完成 Complete All</button>
+  <button class="btn-secondary" id="btnBulkEdit" style="padding:6px 14px; font-size:12.5px;">✎ 批量修改 Secretary / RO / BR 到期日</button>
   <button class="btn-secondary-outline" id="btnBulkClear" style="padding:6px 14px; font-size:12.5px;">取消選擇 Clear</button>
 </div>
 <div class="table-wrap" id="tableWrap">
@@ -1193,6 +1200,32 @@ body.off-view-payment .off-filing-col { display: none !important; }
       <button class="btn-secondary" id="cancelBr">Cancel</button>
       <button class="btn-primary" id="saveBr">Save</button>
     </div>
+  </div>
+</div>
+
+<div class="overlay" id="bulkEditOverlay">
+  <div class="modal" style="max-width:480px;">
+    <h2><span id="bulkEditTitle">✎ 批量修改</span><button id="closeBulkEdit">✕</button></h2>
+    <div style="font-size:12.5px;color:var(--slate);margin-bottom:10px;">空白 = 唔改。Secretary / RO 會同步改埋公司名冊；BR 到期日只改已連結公司名冊嘅 HK 公司。</div>
+    <div class="form-grid">
+      <div><label>Secretary</label><input type="text" list="secretaryList" id="be_secretary" placeholder="（唔改）"></div>
+      <div><label>RO</label><input type="text" list="roList" id="be_ro" placeholder="（唔改）"></div>
+      <div class="full"><label>BR 到期日 BR Fee Due</label><input type="text" id="be_brDue" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD（唔改就留空）"></div>
+    </div>
+    <div class="modal-actions"><button class="btn-secondary" id="cancelBulkEdit">Cancel</button><button class="btn-primary" id="saveBulkEdit">套用 Apply</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="brBulkOverlay">
+  <div class="modal" style="max-width:460px;">
+    <h2><span id="brBulkTitle">✓ 批量標示已繳</span><button id="closeBrBulk">✕</button></h2>
+    <div class="form-grid">
+      <div><label>繳費日期 Paid Date</label><input type="text" id="bb_paidDate" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD"></div>
+      <div><label>金額 Amount (HK$)</label><input type="text" id="bb_amount" inputmode="decimal" placeholder="（唔改就留空）"></div>
+      <div><label>繳費方式 Method</label><select id="bb_method"><option value="">（唔改）</option><option>Cheque</option><option>FPS</option><option>Online</option><option>Cash</option><option>Other</option></select></div>
+      <div><label>客戶已還款</label><select id="bb_clientSettle"><option value="">（唔改）</option><option value="未付">未付</option><option value="已付">已付</option></select></div>
+    </div>
+    <div class="modal-actions"><button class="btn-secondary" id="cancelBrBulk">Cancel</button><button class="btn-primary" id="saveBrBulk">標示已繳</button></div>
   </div>
 </div>
 
@@ -1971,7 +2004,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-01-v3';
+  const APP_BUILD = '2026-12-02-v1';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -2852,7 +2885,8 @@ body.off-view-payment .off-filing-col { display: none !important; }
       const d = daysUntil(f.due);
       const dueTxt = paidRow ? '' : (d===null ? '' : d<0 ? `<div style="color:#b3261e;font-size:12px;font-weight:700;">逾期 ${-d} 日</div>` : `<div style="color:var(--slate);font-size:12px;">${d} 日後</div>`);
       return `<tr>
-        <td class="company-cell" style="padding-left:16px;"><div class="en">${escHtml(co.companyEn)}</div>${co.companyZh?`<div class="zh">${escHtml(co.companyZh)}</div>`:''}${co.group?`<div class="chip-row"><span class="group-tag">${escHtml(co.group)}</span></div>`:''}</td>
+        <td style="padding-left:16px;"><input type="checkbox" class="br-chk" data-co="${escHtml(co.id)}" data-year="${escHtml(f.year)}"></td>
+        <td class="company-cell"><div class="en">${escHtml(co.companyEn)}</div>${co.companyZh?`<div class="zh">${escHtml(co.companyZh)}</div>`:''}${co.group?`<div class="chip-row"><span class="group-tag">${escHtml(co.group)}</span></div>`:''}</td>
         <td class="mono">${escHtml(co.brNumber||'')}</td>
         <td><div class="mono">${escHtml(f.due||'')}</div>${dueTxt}</td>
         <td>${paidRow?'<span class="status-chip Completed"><span class="stamp-dot">繳</span>Paid</span>':'<span class="status-chip Pending"><span class="stamp-dot">追</span>Unpaid</span>'}</td>
@@ -2863,11 +2897,14 @@ body.off-view-payment .off-filing-col { display: none !important; }
         <td style="white-space:normal;max-width:180px;">${escHtml(f.note||'')}</td>
         <td style="white-space:nowrap;"><button class="btn-secondary br-toggle" data-co="${escHtml(co.id)}" data-year="${escHtml(f.year)}" style="padding:5px 10px;font-size:12px;">${paidRow?'↩ 改未繳':'✓ 已繳'}</button> <button class="btn-secondary-outline br-edit" data-co="${escHtml(co.id)}" data-year="${escHtml(f.year)}" style="padding:5px 10px;font-size:12px;">✎</button></td>
       </tr>`;
-    }).join('') : '<tr><td colspan="10" style="text-align:center;padding:40px;color:var(--slate);">冇符合嘅記錄。如果預期有，請檢查 Settings 嘅「我哋嘅 RO」同公司嘅 BR 到期日。</td></tr>';
+    }).join('') : '<tr><td colspan="11" style="text-align:center;padding:40px;color:var(--slate);">冇符合嘅記錄。如果預期有，請檢查 Settings 嘅「我哋嘅 RO」同公司嘅 BR 到期日。</td></tr>';
+    $('#brChkAll').checked = false; updateBrBulkBar();
+    $('#brTbody').querySelectorAll('.br-chk').forEach(c=>c.addEventListener('change', updateBrBulkBar));
     $('#brTbody').querySelectorAll('.br-edit').forEach(b=>b.addEventListener('click', ()=>openBrModal(b.dataset.co, b.dataset.year)));
     $('#brTbody').querySelectorAll('.br-toggle').forEach(b=>b.addEventListener('click', ()=>brTogglePaid(b.dataset.co, b.dataset.year)));
     updateSidebarBadges();
   }
+  $('#brChkAll').addEventListener('change', ()=>{ document.querySelectorAll('.br-chk').forEach(c=>c.checked = $('#brChkAll').checked); updateBrBulkBar(); });
   $('#brSearch').addEventListener('input', ()=>{ brSearchQ = $('#brSearch').value; renderBrPage(); });
   function brFind(coId, year){ const co = companies.find(c=>c.id===coId); const f = co && (co.brFees||[]).find(x=>String(x.year)===String(year)); return {co, f}; }
   function brRollNext(co, f){
@@ -3031,6 +3068,80 @@ body.off-view-payment .off-filing-col { display: none !important; }
   });
   function syncAlertDaysSel(){ const el = $('#alertDaysSel'); if(el) el.value = String(getAppSettings().alertDays); }
 
+
+  // --- BULK EDIT (Secretary / RO / BR due) ---
+  function dateAutoFmt(inp){ inp.addEventListener('input', ()=>{ let v = inp.value.replace(/[^\d-]/g,''); if(/^\d{8}$/.test(v)) v = v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6); inp.value = v; }); }
+  ['be_brDue','bb_paidDate'].forEach(id=>dateAutoFmt($('#'+id)));
+  $('#btnBulkEdit').addEventListener('click', ()=>{
+    const n = document.querySelectorAll('.row-chk:checked').length; if(!n) return;
+    $('#bulkEditTitle').textContent = `✎ 批量修改（${n} 項）`;
+    ['be_secretary','be_ro','be_brDue'].forEach(id=>$('#'+id).value='');
+    $('#bulkEditOverlay').classList.add('open');
+  });
+  const closeBulkEdit = ()=>$('#bulkEditOverlay').classList.remove('open');
+  $('#closeBulkEdit').addEventListener('click', closeBulkEdit);
+  $('#cancelBulkEdit').addEventListener('click', closeBulkEdit);
+  $('#saveBulkEdit').addEventListener('click', async ()=>{
+    const sec = $('#be_secretary').value.trim(), ro = $('#be_ro').value.trim(), bd = $('#be_brDue').value.trim();
+    if(!sec && !ro && !bd){ showToast('冇填任何要改嘅欄位'); return; }
+    if(bd && (!/^\d{4}-\d{2}-\d{2}$/.test(bd) || !isValidDateStr(bd))){ showToast('BR 到期日格式唔啱，請用 YYYY-MM-DD'); return; }
+    const checked = [...document.querySelectorAll('.row-chk:checked')];
+    const desc = [sec&&`Secretary → ${sec}`, ro&&`RO → ${ro}`, bd&&`BR 到期日 → ${bd}`].filter(Boolean).join('、');
+    if(!confirm(`將 ${checked.length} 筆記錄：${desc}？\n（可以用 Undo 復原）`)) return;
+    pushUndo();
+    const coIds = new Set(); let nRec = 0, noCo = 0;
+    checked.forEach(chk=>{
+      const {id, type} = chk.dataset;
+      const rec = (type==='annual'?records:type==='dereg'?deregRecords:otherRecords).find(r=>r.id===id); if(!rec) return;
+      if(sec) rec.secretary = sec; if(ro) rec.ro = ro; nRec++;
+      if(rec.companyId && companies.some(c=>c.id===rec.companyId)) coIds.add(rec.companyId); else noCo++;
+    });
+    let nCo = 0, nDue = 0;
+    coIds.forEach(id=>{ const c = companies.find(x=>x.id===id); if(!c) return;
+      if(sec) c.secretary = sec; if(ro) c.ro = ro; nCo++;
+      if(bd && (c.jurisdiction||'HK')==='HK'){ c.brDue = bd; nDue++; } });
+    logActivity('Bulk Edit', `${nRec} records: ${desc}`, `公司名冊同步 ${nCo} 間${bd?`，BR 到期日 ${nDue} 間`:''}`);
+    ensureBrFees();
+    await saveData(); await saveCompanies();
+    closeBulkEdit();
+    document.querySelectorAll('.row-chk, #chkAllAnnual, #chkAllDereg, #chkAllOther').forEach(c=> c.checked = false);
+    updateBulkBar(); refreshCurrentView();
+    showToast(`已修改 ${nRec} 筆記錄、${nCo} 間公司${noCo?`（${noCo} 筆未連結公司名冊，只改咗記錄本身）`:''}`);
+  });
+  // --- BR page bulk mark paid ---
+  function brSelected(){ return [...document.querySelectorAll('.br-chk:checked')].map(c=>({coId:c.dataset.co, year:c.dataset.year})); }
+  function updateBrBulkBar(){
+    const n = brSelected().length;
+    const bar = $('#brBulkBar'); bar.style.display = n ? 'flex' : 'none';
+    $('#brBulkCount').textContent = `${n} 項已選`;
+  }
+  $('#btnBrBulkPaid').addEventListener('click', ()=>{
+    const n = brSelected().filter(x=>{ const {f}=brFind(x.coId,x.year); return f && f.status!=='Paid'; }).length;
+    if(!n){ showToast('所選項目都已經係已繳'); return; }
+    $('#brBulkTitle').textContent = `✓ 批量標示已繳（${n} 項）`;
+    $('#bb_paidDate').value = localToday(); $('#bb_amount').value=''; $('#bb_method').value=''; $('#bb_clientSettle').value='';
+    $('#brBulkOverlay').classList.add('open');
+  });
+  const closeBrBulk = ()=>$('#brBulkOverlay').classList.remove('open');
+  $('#closeBrBulk').addEventListener('click', closeBrBulk);
+  $('#cancelBrBulk').addEventListener('click', closeBrBulk);
+  $('#btnBrBulkClear').addEventListener('click', ()=>{ document.querySelectorAll('.br-chk, #brChkAll').forEach(c=>c.checked=false); updateBrBulkBar(); });
+  $('#saveBrBulk').addEventListener('click', async ()=>{
+    const pd = $('#bb_paidDate').value.trim() || localToday();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(pd) || !isValidDateStr(pd)){ showToast('繳費日期格式唔啱'); return; }
+    const amt = $('#bb_amount').value.trim().replace(/[$,\s]/g,''); if(amt && isNaN(+amt)){ showToast('金額要係數字'); return; }
+    const method = $('#bb_method').value, cs = $('#bb_clientSettle').value;
+    pushUndo(); let n = 0, rolled = 0;
+    brSelected().forEach(({coId,year})=>{
+      const {co,f} = brFind(coId,year); if(!f || f.status==='Paid') return;
+      f.status='Paid'; f.paidDate=pd; if(amt) f.amount=amt; if(method) f.method=method; if(cs) f.clientSettle=cs;
+      n++; if(brRollNext(co,f)) rolled++;
+    });
+    logActivity('Bulk BR Paid', `${n} BR fees`, `繳費日期 ${pd}${amt?`，金額 $${amt}`:''}${method?`，${method}`:''}；自動建立下一年 ${rolled} 筆`);
+    await saveCompanies(); closeBrBulk(); renderBrPage(); refreshCurrentView();
+    showToast(`已標示 ${n} 筆已繳，自動建立下一年 ${rolled} 筆`);
+  });
+
   // --- MESSAGES ---
   async function saveMessages(){
     await storageSet(MESSAGES_KEY, JSON.stringify(messageTemplates), true);
@@ -3158,10 +3269,15 @@ body.off-view-payment .off-filing-col { display: none !important; }
   let calPrintMode = false;
   function calDeadlineList(){
     // one entry per pending Annual record, using the same "next due date" logic as the table
-    return records.filter(r=>!isCompletedOverall(r)).map(r=>{
+    const out = records.filter(r=>!isCompletedOverall(r)).map(r=>{
       const pd = primaryDeadline(r);
       return pd.date ? {date: pd.date, name: r.companyEn, jurisdiction: r.jurisdiction, label: pd.label, id: r.id} : null;
     }).filter(Boolean);
+    companies.forEach(co=>{
+      if(!brQualifies(co)) return;
+      (co.brFees||[]).forEach(f=>{ if(f.status!=='Paid' && f.due) out.push({date:f.due, name:co.companyEn, jurisdiction:'HK', label:'BR Fee', id:co.id, kind:'br', year:f.year}); });
+    });
+    return out;
   }
   function renderCalendar(){
     $('#calJurisdictionFilter').value = calJurisdictionFilter;
@@ -3190,13 +3306,14 @@ body.off-view-payment .off-filing-col { display: none !important; }
       const dayItems = c.date ? (byDay[c.date]||[]) : [];
       return `<div class="cal-cell ${c.other?'other-month':''} ${isToday?'is-today':''}">
         <div class="cal-daynum">${c.d}</div>
-        ${dayItems.map(i=>`<div class="cal-pill ${i.date<todayStr?'overdue':i.jurisdiction}" data-id="${i.id}" title="${escHtml(i.name)} — ${i.label}">${escHtml(i.name)}</div>`).join('')}
+        ${dayItems.map(i=>`<div class="cal-pill ${i.date<todayStr?'overdue':(i.kind==='br'?'br':i.jurisdiction)}" data-id="${i.id}" ${i.kind==='br'?`data-kind="br" data-year="${escHtml(i.year)}"`:''} title="${escHtml(i.name)} — ${i.label}">${i.kind==='br'?'💳 ':''}${escHtml(i.name)}</div>`).join('')}
       </div>`;
     }).join('');
     $('#calGrid').innerHTML = html;
 
     $('#calGrid').querySelectorAll('.cal-pill').forEach(p=>{
       p.addEventListener('click', ()=>{
+        if(p.dataset.kind==='br'){ showBrPage(); document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.toggle('active', i.dataset.mode==='brfee')); openBrModal(p.dataset.id, p.dataset.year); return; }
         const rec = records.find(r=>r.id===p.dataset.id);
         if(rec){ showModeContent('annual'); document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.toggle('active', i.dataset.mode==='annual')); openModal(rec); }
       });
@@ -3267,6 +3384,15 @@ body.off-view-payment .off-filing-col { display: none !important; }
       const pd = primaryDeadline(r);
       if(!pd.date || pd.date < from || pd.date > to) return;
       list.push({date: pd.date, name: r.companyEn, j: r.jurisdiction, label: pd.label, done});
+    });
+    companies.forEach(co=>{
+      if(!brQualifies(co)) return;
+      if(calJurisdictionFilter && calJurisdictionFilter !== 'HK') return;
+      (co.brFees||[]).forEach(f=>{
+        const done = f.status==='Paid'; if(done && !incDone) return;
+        if(!f.due || f.due < from || f.due > to) return;
+        list.push({date:f.due, name:co.companyEn, j:'HK', label:'BR Fee', done});
+      });
     });
     list.sort((a,b)=> a.date < b.date ? -1 : (a.date > b.date ? 1 : (a.name||'').localeCompare(b.name||'')));
     const byDate = {}; list.forEach(i=>{ (byDate[i.date] = byDate[i.date]||[]).push(i); });
