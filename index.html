@@ -391,7 +391,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   <div class="brand">
     <div class="chop-mark">妥</div>
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-02-v4</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-03-v1</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -462,10 +462,6 @@ body.off-view-payment .off-filing-col { display: none !important; }
     <div class="sidebar-item" data-mode="log">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
       Activity Log
-    </div>
-    <div class="sidebar-item" data-mode="health">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-      Data Health
     </div>
     <div class="sidebar-item" data-mode="settings">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -637,6 +633,11 @@ body.off-view-payment .off-filing-col { display: none !important; }
           <div class="settings-tool-title">💳 BR Fee：我哋嘅 RO</div>
           <p>揀邊啲 RO 係我哋，呢啲公司嘅 BR fee 由我哋繳，會出現喺 BR Fee 頁。</p>
           <button class="btn-secondary-outline" id="btnBrSettings">設定 Open</button>
+        </div>
+        <div class="settings-tool-card">
+          <div class="settings-tool-title">🔄 同步公司名冊 → 記錄</div>
+          <p>將 Client Info 嘅 Group / Code / 中文名 / BR# / Secretary / RO（非空白）寫入所有對應嘅 Annual / Dereg / Other 記錄，並連結同名未連結嘅記錄。</p>
+          <button class="btn-secondary-outline" id="btnSyncCompanies">立即同步</button>
         </div>
         <div class="settings-tool-card">
           <div class="settings-tool-title">🔔 每日到期提醒</div>
@@ -2004,7 +2005,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-02-v4';
+  const APP_BUILD = '2026-12-03-v1';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -2774,7 +2775,6 @@ body.off-view-payment .off-filing-col { display: none !important; }
       else if(mode === 'clients') showClientsPage();
       else if(mode === 'calendar') showCalendarPage();
       else if(mode === 'followup') showFollowupPage();
-      else if(mode === 'health') showHealthPage();
       else if(mode === 'brfee') showBrPage();
       else if(mode === 'settings') showSettingsPage();
       else showModeContent(mode);
@@ -3034,6 +3034,21 @@ body.off-view-payment .off-filing-col { display: none !important; }
   });
 
 
+  $('#btnSyncCompanies').addEventListener('click', async ()=>{
+    const snap = JSON.stringify([records, deregRecords, otherRecords]);
+    const before = [records, deregRecords, otherRecords].map(l=>JSON.parse(JSON.stringify(l)));
+    let total = 0, linked = 0;
+    const trial = () => { total = 0; linked = 0; companies.forEach(co=>{ const r = pushCompanyToRecords(co, null, SYNC_FIELDS_ANNUAL, true); total += r.n; linked += r.linked; }); };
+    trial();
+    // revert the dry run, then ask
+    records = before[0]; deregRecords = before[1]; otherRecords = before[2];
+    if(!total){ showToast('所有記錄已經同公司名冊一致'); return; }
+    if(!confirm(`會更新 ${total} 筆記錄（其中 ${linked} 筆會新連結到公司名冊）。\n只會用公司名冊入面有填嘅欄位；可以用 Undo 復原。繼續？`)) return;
+    pushUndo(); trial();
+    logActivity('Sync Companies to Records', `${total} records`, `新連結 ${linked} 筆`);
+    await saveData(); refreshCurrentView();
+    showToast(`已同步 ${total} 筆記錄`);
+  });
   // --- DAILY DUE POPUP ---
   const DAILY_KEY = 'comsec-daily-popup';
   function dailyItems(){
@@ -3269,6 +3284,29 @@ body.off-view-payment .off-filing-col { display: none !important; }
     return safe.replace(re, m => `<mark>${m}</mark>`);
   }
   // --- CLIENT INFO ---
+  const SYNC_FIELDS_ANNUAL = ['group','code','companyEn','companyZh','brNumber','secretary','ro'];
+  const SYNC_FIELDS_OTHER = ['companyEn','companyZh','brNumber','secretary','ro'];
+  const nameKey = (en, j) => (en||'').trim().toLowerCase() + '|' + (j||'HK');
+  // push company-master fields onto its linked records. fields = which company fields to push; skipEmpty = don't blank records
+  function pushCompanyToRecords(co, oldCo, fields, skipEmpty){
+    let n = 0, linked = 0;
+    const oldKey = oldCo ? nameKey(oldCo.companyEn, oldCo.jurisdiction) : nameKey(co.companyEn, co.jurisdiction);
+    [['annual', records, SYNC_FIELDS_ANNUAL], ['dereg', deregRecords, SYNC_FIELDS_OTHER], ['other', otherRecords, SYNC_FIELDS_OTHER]].forEach(([t, list, allowed])=>{
+      list.forEach(r=>{
+        const mine = r.companyId === co.id || (!r.companyId && nameKey(r.companyEn, t==='annual' ? r.jurisdiction : 'HK') === oldKey);
+        if(!mine) return;
+        let ch = false;
+        if(!r.companyId){ r.companyId = co.id; linked++; ch = true; }
+        fields.filter(f=>allowed.includes(f)).forEach(f=>{
+          const v = co[f] || '';
+          if(skipEmpty && !v) return;
+          if((r[f]||'') !== v){ r[f] = v; ch = true; }
+        });
+        if(ch) n++;
+      });
+    });
+    return {n, linked};
+  }
   let clientsSearchQuery = '';
   let clientEditingId = null;
   function countRecordsForCompany(co){
@@ -3542,12 +3580,18 @@ body.off-view-payment .off-filing-col { display: none !important; }
       if(!confirm(`呢個 BR# / Company No.「${data.brNumber}」已經有另一間公司用緊：\n${dupBR.companyEn}\n\n係咪都係要繼續儲存？\nAlready used by "${dupBR.companyEn}". Save anyway?`)) return;
     }
     pushUndo();
-    logActivity(clientEditingId ? 'Edit Client' : 'New Client', en, clientEditingId ? diffRec(companies.find(c=>c.id===clientEditingId), {...companies.find(c=>c.id===clientEditingId), ...data}) : '');
-    upsertCompany(data, clientEditingId);
+    const oldCo = clientEditingId ? companies.find(c=>c.id===clientEditingId) : null;
+    const oldSnap = oldCo ? {...oldCo} : null;
+    logActivity(clientEditingId ? 'Edit Client' : 'New Client', en, clientEditingId ? diffRec(oldCo, {...oldCo, ...data}) : '');
+    const newId = upsertCompany(data, clientEditingId);
+    const newCo = companies.find(c=>c.id===newId);
+    const changed = oldSnap ? SYNC_FIELDS_ANNUAL.filter(f=>(oldSnap[f]||'') !== (newCo[f]||'')) : SYNC_FIELDS_ANNUAL;
+    const res = pushCompanyToRecords(newCo, oldSnap, changed, false);
     await saveCompanies();
+    if(res.n) await saveData();
     closeClientModal();
-    renderClients();
-    showToast('已儲存 Saved');
+    renderClients(); refreshCurrentView();
+    showToast(res.n ? `已儲存，並同步 ${res.n} 筆記錄 Saved, ${res.n} records synced` : '已儲存 Saved');
   });
   $('#clientsSearchInput').addEventListener('input', ()=>{
     clientsSearchQuery = $('#clientsSearchInput').value;
