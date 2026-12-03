@@ -391,7 +391,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   <div class="brand">
     <div class="chop-mark">妥</div>
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-03-v1</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-03-v3</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -1230,6 +1230,14 @@ body.off-view-payment .off-filing-col { display: none !important; }
   </div>
 </div>
 
+<div class="overlay" id="histOverlay">
+  <div class="modal" style="max-width:760px;">
+    <h2><span id="histTitle">🗂 文件紀錄</span><button id="closeHist">✕</button></h2>
+    <div id="histBody" style="max-height:66vh;overflow:auto;"></div>
+    <div class="modal-actions"><button class="btn-secondary" id="histClose2">Close</button></div>
+  </div>
+</div>
+
 <div class="overlay" id="dailyOverlay">
   <div class="modal" style="max-width:600px;">
     <h2><span id="dailyTitle">📅 今日要跟進</span><button id="closeDaily">✕</button></h2>
@@ -2005,7 +2013,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-03-v1';
+  const APP_BUILD = '2026-12-03-v3';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -2452,11 +2460,17 @@ body.off-view-payment .off-filing-col { display: none !important; }
     await cloudPush();
   }
 
-  function upsertCompany(data, preferId){
+  function upsertCompany(data, preferId, fillOnly){
     let idx = preferId ? companies.findIndex(c => c.id === preferId) : -1;
     if(idx === -1){
       const key = (data.companyEn||'').trim().toLowerCase() + '|' + (data.jurisdiction||'HK');
       idx = companies.findIndex(c => (c.companyEn||'').trim().toLowerCase()+'|'+(c.jurisdiction||'HK') === key);
+    }
+    if(idx>-1 && fillOnly){
+      // record-originated save: company master wins; only fill blanks
+      const ex = companies[idx];
+      ['jurisdiction','group','code','companyZh','brNumber','secretary','ro','incorpDate','annualMonth','annualDay'].forEach(f=>{ if(!ex[f] && data[f]) ex[f] = data[f]; });
+      return ex.id;
     }
     const co = {
       id: idx>-1 ? companies[idx].id : uid(),
@@ -3049,6 +3063,67 @@ body.off-view-payment .off-filing-col { display: none !important; }
     await saveData(); refreshCurrentView();
     showToast(`已同步 ${total} 筆記錄`);
   });
+
+  // --- COMPANY HISTORY (from Client Info) ---
+  const HIST_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  function companyHistoryItems(co){
+    const items = [];
+    const sameName = r => (r.companyEn||'').trim().toLowerCase() === (co.companyEn||'').trim().toLowerCase();
+    const itemDate = it => (it && (it.completeDate || it.returned || it.paidDate || it.sent)) || '';
+    records.filter(r => r.companyId === co.id || (!r.companyId && sameName(r) && (r.jurisdiction||'HK') === (co.jurisdiction||'HK'))).forEach(r=>{
+      const y = recordYearOf(r);
+      if(r.jurisdiction === 'HK' || !r.jurisdiction){
+        items.push({kind:'annual', id:r.id, year:y, title:`Annual Return (NAR1) ${y}`, due:r.deadline||'', done:r.status==='Completed', doneDate:r.returned||r.completeDate||''});
+      } else {
+        OFFSHORE_ITEMS.forEach(it=>{ const x = (r.complianceItems||{})[it.key]; if(!x || !x.dueDate) return;
+          items.push({kind:'annual', id:r.id, year:y, title:`${it.label} ${y}`, due:x.dueDate, done:isItemDone(x, it.key), doneDate:itemDate(x)}); });
+      }
+    });
+    deregRecords.filter(r => r.companyId === co.id || (!r.companyId && sameName(r))).forEach(r=>{
+      items.push({kind:'dereg', id:r.id, year:'', title:'Dereg', due:r.deadline||'', done:!!r.completed, doneDate:r.completed||''});
+    });
+    otherRecords.filter(r => r.companyId === co.id || (!r.companyId && sameName(r))).forEach(r=>{
+      const t = (r.docTypes||[]).join(', ') + (r.otherText ? ` (${r.otherText})` : '');
+      items.push({kind:'other', id:r.id, year:'', title:t || 'Other', due:'', done:r.status==='Completed', doneDate:r.completeDate||r.returned||''});
+    });
+    (co.brFees||[]).forEach(f=>{
+      items.push({kind:'br', id:co.id, year:f.year, title:`BR Fee ${f.year}`, due:f.due||'', done:f.status==='Paid', doneDate:f.paidDate||'', extra:f.amount?`$${f.amount}`:''});
+    });
+    return items;
+  }
+  function openCompanyHistory(co){
+    const items = companyHistoryItems(co);
+    const open = items.filter(i=>!i.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));
+    const done = items.filter(i=>i.done).sort((a,b)=>(b.doneDate||b.due||'').localeCompare(a.doneDate||a.due||''));
+    const row = (i, idx) => {
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(i.due) ? daysUntil(i.due) : null;
+      const dueTxt = i.due ? `Due ${escHtml(i.due)}${!i.done && d!==null ? (d<0 ? ` · <b style="color:#b3261e;">逾期 ${-d} 日</b>` : ` · ${d} 日後`) : ''}` : '';
+      const st = i.done ? `<span style="color:#1b7a4b;font-weight:600;">✓ 已完成${i.doneDate?' '+escHtml(i.doneDate):''}</span>` : `<span style="color:${d!==null&&d<0?'#b3261e':'#b57a1b'};font-weight:600;">未完成</span>`;
+      return `<div class="followup-item" style="flex-wrap:wrap;gap:8px;">
+        <span class="fu-name" style="min-width:210px;">${escHtml(i.title)}</span>
+        <span class="fu-when" style="flex:1;text-align:left;">${dueTxt} ${i.extra?'· '+escHtml(i.extra):''}</span>
+        ${st}
+        <button class="btn-secondary-outline hist-open" data-i="${idx}" style="padding:4px 10px;font-size:12px;">開啟</button></div>`;
+    };
+    const all = [...open, ...done];
+    $('#histTitle').textContent = `🗂 ${co.companyEn} — 文件紀錄`;
+    $('#histBody').innerHTML = !all.length ? '<div style="padding:30px;text-align:center;color:var(--slate);">呢間公司未有任何記錄</div>' :
+      (open.length ? `<div style="font-weight:700;margin:4px 0 6px;color:#b3261e;">未完成 Outstanding（${open.length}）</div>${open.map((i,k)=>row(i,k)).join('')}` : `<div style="margin:4px 0 8px;color:#1b7a4b;font-weight:600;">✓ 冇未完成事項</div>`) +
+      (done.length ? `<details ${open.length?'':'open'} style="margin-top:12px;"><summary style="cursor:pointer;font-weight:700;margin-bottom:6px;">已完成 Completed（${done.length}）</summary>${done.map((i,k)=>row(i,open.length+k)).join('')}</details>` : '');
+    $('#histBody').querySelectorAll('.hist-open').forEach(b=>b.addEventListener('click', ()=>{
+      const it = all[+b.dataset.i]; closeHist();
+      const setActive = m => document.querySelectorAll('.sidebar-item').forEach(x=>x.classList.toggle('active', x.dataset.mode===m));
+      if(it.kind==='annual'){ const r = records.find(x=>x.id===it.id); if(r){ showModeContent('annual'); setActive('annual'); openModal(r); } }
+      else if(it.kind==='dereg'){ const r = deregRecords.find(x=>x.id===it.id); if(r){ showModeContent('dereg'); setActive('dereg'); openDeregModal(r); } }
+      else if(it.kind==='other'){ const r = otherRecords.find(x=>x.id===it.id); if(r){ showModeContent('other'); setActive('other'); openOtherModal(r); } }
+      else { showBrPage(); setActive('brfee'); openBrModal(it.id, it.year); }
+    }));
+    $('#histOverlay').classList.add('open');
+  }
+  function closeHist(){ $('#histOverlay').classList.remove('open'); }
+  $('#closeHist').addEventListener('click', closeHist);
+  $('#histClose2').addEventListener('click', closeHist);
+
   // --- DAILY DUE POPUP ---
   const DAILY_KEY = 'comsec-daily-popup';
   function dailyItems(){
@@ -3516,6 +3591,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
         <td style="font-size:12px;color:var(--slate);">Annual ${counts.a} · Dereg ${counts.d} · Other ${counts.o}</td>
         <td style="text-align:right;">
           <div class="actions">
+            <button class="icon-btn" data-action="history" data-id="${co.id}" title="文件紀錄 History">${HIST_ICON}</button>
             <button class="icon-btn" data-action="notes" data-id="${co.id}" title="睇Notes">📝</button>
             <button class="icon-btn" data-action="edit" data-id="${co.id}" title="Edit">✎</button>
             <button class="icon-btn del" data-action="delete" data-id="${co.id}" title="Delete">🗑</button>
@@ -3528,6 +3604,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
         const co = companies.find(c=>c.id===btn.dataset.id);
         if(!co) return;
         if(btn.dataset.action==='edit') openClientModal(co);
+        else if(btn.dataset.action==='history') openCompanyHistory(co);
         else if(btn.dataset.action==='notes') jumpToCompanyNotes(co.id, co.companyEn);
         else if(btn.dataset.action==='delete') deleteMasterCompany(co.id);
       });
@@ -5024,7 +5101,8 @@ body.off-view-payment .off-filing-col { display: none !important; }
 
     pushUndo();
     logActivity(editingId ? 'Edit Annual Record' : 'New Annual Record', data.companyEn, editingId ? diffRec(records.find(r=>r.id===editingId), {...records.find(r=>r.id===editingId), ...data}) : '');
-    data.companyId = upsertCompany(data, $('#f_companyPick').value || null);
+    const prevRec = editingId ? records.find(r=>r.id===editingId) : null;
+    data.companyId = upsertCompany(data, $('#f_companyPick').value || (prevRec && prevRec.companyId) || null, true);
     if(editingId) { const idx=records.findIndex(r=>r.id===editingId); if(idx>-1) records[idx]={...records[idx],...data}; }
     else records.push({id:uid(), ...data});
     await saveData(); await saveCompanies(); closeModal(); renderAnnual(); showToast('已儲存 Saved');
@@ -5164,7 +5242,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
 
     pushUndo();
     logActivity(deregEditingId ? 'Edit Dereg Record' : 'New Dereg Record', en, deregEditingId ? diffRec(deregRecords.find(r=>r.id===deregEditingId), {...deregRecords.find(r=>r.id===deregEditingId), ...data}) : '');
-    data.companyId = upsertCompany({companyEn: en, brNumber: data.brNumber}, $('#d_companyPick').value || null);
+    data.companyId = upsertCompany({companyEn: en, brNumber: data.brNumber}, $('#d_companyPick').value || null, true);
     if(deregEditingId) { const idx=deregRecords.findIndex(r=>r.id===deregEditingId); if(idx>-1) deregRecords[idx]={...deregRecords[idx],...data}; }
     else deregRecords.push({id:uid(), ...data});
     await saveData(); await saveCompanies(); closeDeregModal(); renderDereg(); showToast('已儲存 Saved');
@@ -5294,7 +5372,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
     const otherOld = () => otherRecords.find(r=>r.id===otherEditingId);
     pushUndo();
     logActivity(otherEditingId ? 'Edit Other Record' : 'New Other Record', en, otherEditingId ? diffRec(otherOld(), {...otherOld(), ...data}) : '');
-    data.companyId = upsertCompany({companyEn: en, brNumber: data.brNumber}, $('#o_companyPick').value || null);
+    data.companyId = upsertCompany({companyEn: en, brNumber: data.brNumber}, $('#o_companyPick').value || null, true);
     if(otherEditingId) { const idx=otherRecords.findIndex(r=>r.id===otherEditingId); if(idx>-1) otherRecords[idx]={...otherRecords[idx],...data}; }
     else otherRecords.push({id:uid(), ...data});
     await saveData(); await saveCompanies(); closeOtherModal(); renderOther(); showToast('已儲存 Saved');
