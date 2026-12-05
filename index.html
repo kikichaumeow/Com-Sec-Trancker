@@ -391,7 +391,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   <div class="brand">
     <div class="chop-mark">妥</div>
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-05-v2</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-05-v5</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -537,6 +537,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
         <button class="btn-new" id="btnNewClient">＋ New Client</button>
         <button class="btn-secondary-outline" id="btnMergeCompanies">🔗 合併重複公司</button>
       </div>
+      <div id="clientsSummary" style="margin:0 0 10px;font-size:13px;color:var(--slate);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;"></div>
       <div class="table-wrap" style="padding:0; background:var(--card); border-radius:10px; border:1px solid var(--hair);">
         <table style="min-width:900px;">
           <thead>
@@ -1446,14 +1447,44 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:40px;color:var(--slate);">搵唔到符合嘅記錄 No matching activity.</td></tr>`;
       return;
     }
-    tbody.innerHTML = list.map(l => `
+    const byName = {};
+    companies.forEach(c=>{ const k = (c.companyEn||'').trim().toLowerCase(); if(k) (byName[k] = byName[k]||[]).push(c); });
+    logListCache = list;
+    const logCos = l => { const k = (l.entity||'').replace(/\s*\(\d{4}\)\s*$/,'').trim().toLowerCase(); return k && byName[k] ? byName[k] : null; };
+    tbody.innerHTML = list.map((l, li) => `
       <tr>
         <td class="mono" style="font-size:12px;color:var(--slate); padding:12px 20px;">${new Date(l.time).toLocaleString('zh-HK', {hour12: false})}</td>
         <td style="font-weight:600;">${highlightMatch(l.user, logSearchQuery)}</td>
         <td>${highlightMatch(l.desc, logSearchQuery)}</td>
-        <td><div style="font-weight:600;">${highlightMatch(l.entity, logSearchQuery)}</div>${l.detail?`<div style="font-size:12px;color:var(--slate);margin-top:3px;white-space:normal;line-height:1.5;">${highlightMatch(l.detail, logSearchQuery)}</div>`:''}</td>
+        <td><div style="font-weight:600;">${logCos(l) ? `<a href="#" class="log-co" data-li="${li}" title="開啟呢間公司" style="color:inherit;text-decoration:underline dotted;text-underline-offset:3px;">${highlightMatch(l.entity, logSearchQuery)}</a>` : highlightMatch(l.entity, logSearchQuery)}</div>${l.detail?`<div style="font-size:12px;color:var(--slate);margin-top:3px;white-space:normal;line-height:1.5;">${highlightMatch(l.detail, logSearchQuery)}</div>`:''}</td>
       </tr>
     `).join('');
+  }
+
+  let logListCache = [];
+  function openLogTarget(l){
+    const nameKey = (l.entity||'').replace(/\s*\(\d{4}\)\s*$/,'').trim().toLowerCase();
+    const cos = companies.filter(c=>(c.companyEn||'').trim().toLowerCase() === nameKey);
+    if(!cos.length){ showToast('呢間公司已經唔存在'); return; }
+    if(cos.length > 1){
+      $('#histTitle').textContent = '🗂 搵到同名公司，請揀一間';
+      $('#histBody').innerHTML = cos.map((c,i)=>`<div class="followup-item"><span class="fu-name">${escHtml(c.companyEn)}${c.jurisdiction?` (${escHtml(c.jurisdiction)})`:''}</span><span class="fu-when" style="flex:1;text-align:left;">BR# ${escHtml(c.brNumber||'—')} · Group ${escHtml(c.group||'—')}</span><button class="btn-secondary-outline log-pick" data-i="${i}" style="padding:4px 10px;font-size:12px;">開啟</button></div>`).join('');
+      $('#histBody').querySelectorAll('.log-pick').forEach(b=>b.addEventListener('click', ()=>openCompanyHistory(cos[+b.dataset.i])));
+      $('#histOverlay').classList.add('open'); return;
+    }
+    const co = cos[0], d = l.desc || '';
+    const year = (/\((\d{4})\)\s*$/.exec(l.entity||'') || [])[1];
+    const mine = r => r.companyId === co.id || (!r.companyId && (r.companyEn||'').trim().toLowerCase() === nameKey);
+    const setActive = m => document.querySelectorAll('.sidebar-item').forEach(x=>x.classList.toggle('active', x.dataset.mode===m));
+    if(!/^Delete/.test(d)){
+      if(/BR Fee/.test(d) && year && (co.brFees||[]).some(f=>String(f.year)===year)){ showBrPage(); setActive('brfee'); openBrModal(co.id, year); return; }
+      if(/Client/.test(d)){ openClientModal(co); return; }
+      const open1 = (list, mode, fn) => { const rs = list.filter(mine); if(rs.length === 1){ showModeContent(mode); setActive(mode); fn(rs[0]); return true; } return false; };
+      if(/Annual/.test(d) && open1(records, 'annual', openModal)) return;
+      if(/Dereg/.test(d) && open1(deregRecords, 'dereg', openDeregModal)) return;
+      if(/Other/.test(d) && open1(otherRecords, 'other', openOtherModal)) return;
+    }
+    openCompanyHistory(co);
   }
 
   // --- Undo / Redo ---
@@ -1715,16 +1746,27 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       if(bestCluster) bestCluster.items.push(co);
       else clusters.push({items:[co]});
     });
-    return clusters.filter(c => c.items.length > 1);
+    const confirmed = new Set(getAppSettings().distinct);
+    return clusters.filter(c => c.items.length > 1).filter(c => {
+      // hide a cluster once every pair in it has been confirmed as "not duplicates"
+      for(let i=0;i<c.items.length;i++) for(let j=i+1;j<c.items.length;j++) if(!confirmed.has(pairKey(c.items[i].id, c.items[j].id))) return true;
+      return false;
+    });
   }
+  const pairKey = (a, b) => a < b ? `${a}|${b}` : `${b}|${a}`;
   function renderMergeCompaniesModal(){
     const clusters = clusterCompanies();
     const el = $('#mergeCompaniesList');
+    const nConf = getAppSettings().distinct.length;
+    const footer = nConf ? `<div style="padding:10px 4px;font-size:12px;color:var(--slate);">已確認「唔係重複」嘅配對：${nConf} 對　<a href="#" id="resetNotDup">復原全部（重新顯示）</a></div>` : '';
+    const bindReset = ()=>{ const a = $('#resetNotDup'); if(a) a.addEventListener('click', async e=>{ e.preventDefault(); if(!confirm('復原全部「唔係重複」嘅確認？之前確認過嘅公司會重新出現。')) return; await saveAppSettings({distinct:[]}); logActivity('Reset Not Duplicates', `${nConf} pairs`); renderMergeCompaniesModal(); }); };
     if(clusters.length === 0){
-      el.innerHTML = '<div class="cleanup-empty">未搵到明顯重複嘅公司 🎉<br>No obvious duplicate companies found.</div>';
+      el.innerHTML = '<div class="cleanup-empty">未搵到明顯重複嘅公司 🎉<br>No obvious duplicate companies found.</div>' + footer;
+      bindReset();
       return;
     }
-    el.innerHTML = clusters.map((c, ci)=>{
+    setTimeout(bindReset, 0);
+    el.innerHTML = footer + clusters.map((c, ci)=>{
       return `
       <div class="cleanup-group" data-idx="${ci}">
         <div class="cleanup-group-title">組 ${ci+1}（${c.items[0].jurisdiction||'HK'}）</div>
@@ -1741,10 +1783,22 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         }).join('')}
         <div class="cleanup-canon-row">
           <span style="font-size:12px;color:var(--slate);">揀咗嘅會做「正本」，其餘會被刪走並將記錄轉過去</span>
-          <button type="button" class="btn-primary merge-companies-btn" style="padding:8px 16px;font-size:12.5px;margin-left:auto;">合併 Merge</button>
+          <button type="button" class="btn-secondary-outline not-dup-btn" style="padding:8px 16px;font-size:12.5px;margin-left:auto;">✓ 唔係重複 Not duplicates</button>
+          <button type="button" class="btn-primary merge-companies-btn" style="padding:8px 16px;font-size:12.5px;">合併 Merge</button>
         </div>
       </div>`;
     }).join('');
+    el.querySelectorAll('.not-dup-btn').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        const group = btn.closest('.cleanup-group'); const cluster = clusters[group.dataset.idx];
+        const cur = getAppSettings(); const set = new Set(cur.distinct);
+        for(let i=0;i<cluster.items.length;i++) for(let j=i+1;j<cluster.items.length;j++) set.add(pairKey(cluster.items[i].id, cluster.items[j].id));
+        await saveAppSettings({distinct:[...set]});
+        logActivity('Not Duplicates', cluster.items.map(c=>c.companyEn).join(' / '));
+        renderMergeCompaniesModal();
+        showToast('已確認唔係重複，之後唔會再顯示');
+      });
+    });
     el.querySelectorAll('.merge-companies-btn').forEach(btn=>{
       btn.addEventListener('click', async ()=>{
         const group = btn.closest('.cleanup-group');
@@ -2053,7 +2107,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-05-v2';
+  const APP_BUILD = '2026-12-05-v5';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -2853,11 +2907,11 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   const BR_DEFAULTS = {ourRO:['TST EAST'], brStart:'2026-12-01'};
   function getAppSettings(){
     const o = (appSettings||[]).find(x=>x && x.id==='app') || {};
-    return {ourRO: Array.isArray(o.ourRO) ? o.ourRO : BR_DEFAULTS.ourRO.slice(), brStart: o.brStart || BR_DEFAULTS.brStart, alertDays: [3,7,14].includes(+o.alertDays) ? +o.alertDays : 7};
+    return {ourRO: Array.isArray(o.ourRO) ? o.ourRO : BR_DEFAULTS.ourRO.slice(), brStart: o.brStart || BR_DEFAULTS.brStart, alertDays: [3,7,14].includes(+o.alertDays) ? +o.alertDays : 7, distinct: Array.isArray(o.distinct) ? o.distinct : []};
   }
   async function saveAppSettings(obj){
     const cur = getAppSettings(); const m = {...cur, ...obj};
-    appSettings = [{id:'app', ourRO: m.ourRO, brStart: m.brStart, alertDays: m.alertDays}];
+    appSettings = [{id:'app', ourRO: m.ourRO, brStart: m.brStart, alertDays: m.alertDays, distinct: m.distinct}];
     try{ localStorage.setItem('comsec-settings', JSON.stringify(appSettings)); }catch(e){}
     await cloudPush();
   }
@@ -3370,6 +3424,11 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     showToast(`已匯入：更新 ${nUpd} 間、新增 ${nAdd} 間、同步 ${recSynced} 筆記錄`);
   });
 
+  $('#logTbody').addEventListener('click', e=>{
+    const a = e.target.closest && e.target.closest('.log-co'); if(!a) return;
+    e.preventDefault();
+    const l = logListCache[+a.dataset.li]; if(l) openLogTarget(l);
+  });
   // --- DAILY DUE POPUP ---
   const DAILY_KEY = 'comsec-daily-popup';
   function dailyItems(){
@@ -3806,6 +3865,12 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   function renderClients(){
     const tbody = $('#clientsTbody');
     const q = clientsSearchQuery.trim().toLowerCase();
+    (function(){
+      const by = {}; companies.forEach(c=>{ const j=c.jurisdiction||'?'; by[j]=(by[j]||0)+1; });
+      const groups = new Set(companies.map(c=>(c.group||'').trim()).filter(Boolean)).size;
+      const parts = Object.keys(by).sort().map(j=>`<span class="jurisdiction-badge ${j}">${j}</span> ${by[j]}`).join(' ');
+      $('#clientsSummary').innerHTML = `<span style="color:var(--ink);font-weight:700;">共 ${companies.length} 間公司 Total</span>${parts}<span>${groups} 個 Group</span><span id="clientsShown"></span>`;
+    })();
     if(!companies.length){
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--slate);">未有Client資料，撳「＋ New Client」新增。<br>No clients yet — click "+ New Client" above.</td></tr>';
       return;
@@ -3814,6 +3879,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if(q){
       list = list.filter(c => (c.companyEn||'').toLowerCase().includes(q) || (c.companyZh||'').toLowerCase().includes(q) || (c.brNumber||'').toLowerCase().includes(q) || (c.group||'').toLowerCase().includes(q) || (c.code||'').toLowerCase().includes(q));
     }
+    if(q){ const sh=$('#clientsShown'); if(sh) sh.textContent = `搜尋結果 ${list.length} 間`; }
     list.sort((a,b)=>(a.companyEn||'').localeCompare(b.companyEn||''));
     if(!list.length){
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--slate);">搵唔到符合嘅Client。<br>No matching clients.</td></tr>';
