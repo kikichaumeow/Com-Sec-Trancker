@@ -391,7 +391,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   <div class="brand">
     <div class="chop-mark">妥</div>
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-05-v5</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-05-v6</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -536,6 +536,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
         </div>
         <button class="btn-new" id="btnNewClient">＋ New Client</button>
         <button class="btn-secondary-outline" id="btnMergeCompanies">🔗 合併重複公司</button>
+        <label style="font-size:13px;color:var(--slate);display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="showArchived"> 顯示已封存 Archived <span id="archCount"></span></label>
       </div>
       <div id="clientsSummary" style="margin:0 0 10px;font-size:13px;color:var(--slate);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;"></div>
       <div class="table-wrap" style="padding:0; background:var(--card); border-radius:10px; border:1px solid var(--hair);">
@@ -1242,6 +1243,18 @@ body.off-view-payment .off-filing-col { display: none !important; }
     <h2><span id="histTitle">🗂 文件紀錄</span><button id="closeHist">✕</button></h2>
     <div id="histBody" style="max-height:66vh;overflow:auto;"></div>
     <div class="modal-actions"><button class="btn-secondary" id="histClose2">Close</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="archOverlay">
+  <div class="modal" style="max-width:480px;">
+    <h2><span id="archTitle">📦 封存公司</span><button id="closeArch">✕</button></h2>
+    <div id="archInfo" style="font-size:13px;line-height:1.7;margin-bottom:12px;"></div>
+    <label style="font-size:12px;color:var(--slate);">封存日期 Archive date</label>
+    <input type="date" id="archDate" style="width:100%;margin:4px 0 10px;">
+    <label style="font-size:12px;color:var(--slate);">原因 Reason（可留空）</label>
+    <input type="text" id="archNote" placeholder="例：已 Dereg / 客戶終止服務" style="width:100%;margin:4px 0 6px;">
+    <div class="modal-actions"><button class="btn-secondary" id="archCancel">Cancel</button><button class="btn-new" id="archOk">📦 封存</button></div>
   </div>
 </div>
 
@@ -2107,7 +2120,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-05-v5';
+  const APP_BUILD = '2026-12-05-v6';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -2578,6 +2591,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if(oldCo && oldCo.brFees && oldCo.brFees.length) co.brFees = oldCo.brFees;
     if(oldCo && oldCo.brOff && !(data.brDue && data.brDue !== oldCo.brDue)) co.brOff = true;
     if(idx>-1 && companies[idx].hIgnore && companies[idx].hIgnore.length) co.hIgnore = companies[idx].hIgnore;
+    if(oldCo && oldCo.archived){ co.archived = oldCo.archived; if(oldCo.archiveNote) co.archiveNote = oldCo.archiveNote; }
     if(idx>-1) companies[idx] = co; else companies.push(co);
     return co.id;
   }
@@ -2916,7 +2930,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     await cloudPush();
   }
   function brQualifies(co){
-    if(!co || (co.jurisdiction||'HK') !== 'HK') return false;
+    if(!co || co.archived || (co.jurisdiction||'HK') !== 'HK') return false;
     const ro = (co.ro||'').trim().toLowerCase(); if(!ro) return false;
     return getAppSettings().ourRO.some(x=>String(x).trim().toLowerCase() === ro);
   }
@@ -3435,7 +3449,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const N = getAppSettings().alertDays, out = [];
     const inRange = d => d !== null && d >= 0 && d <= N;
     records.forEach(r=>{
-      if(isCompletedOverall(r) || fuIsHidden(r)) return;
+      if(r.archived || isCompletedOverall(r) || fuIsHidden(r)) return;
       const pd = primaryDeadline(r); const d = daysUntil(pd.date);
       if(inRange(d)) out.push({kind:'annual', id:r.id, name:r.companyEn||'', zh:r.companyZh||'', jur:r.jurisdiction||'', label:(pd.label||'Annual'), date:pd.date, d});
     });
@@ -3700,7 +3714,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   let calPrintMode = false;
   function calDeadlineList(){
     // one entry per pending Annual record, using the same "next due date" logic as the table
-    const out = records.filter(r=>!isCompletedOverall(r)).map(r=>{
+    const out = records.filter(r=>!r.archived && !isCompletedOverall(r)).map(r=>{
       const pd = primaryDeadline(r);
       return pd.date ? {date: pd.date, name: r.companyEn, jurisdiction: r.jurisdiction, label: pd.label, id: r.id} : null;
     }).filter(Boolean);
@@ -3866,16 +3880,18 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const tbody = $('#clientsTbody');
     const q = clientsSearchQuery.trim().toLowerCase();
     (function(){
-      const by = {}; companies.forEach(c=>{ const j=c.jurisdiction||'?'; by[j]=(by[j]||0)+1; });
-      const groups = new Set(companies.map(c=>(c.group||'').trim()).filter(Boolean)).size;
+      const act = companies.filter(c=>!c.archived), nArch = companies.length - act.length;
+      $('#archCount').textContent = nArch ? `(${nArch})` : '';
+      const by = {}; act.forEach(c=>{ const j=c.jurisdiction||'?'; by[j]=(by[j]||0)+1; });
+      const groups = new Set(act.map(c=>(c.group||'').trim()).filter(Boolean)).size;
       const parts = Object.keys(by).sort().map(j=>`<span class="jurisdiction-badge ${j}">${j}</span> ${by[j]}`).join(' ');
-      $('#clientsSummary').innerHTML = `<span style="color:var(--ink);font-weight:700;">共 ${companies.length} 間公司 Total</span>${parts}<span>${groups} 個 Group</span><span id="clientsShown"></span>`;
+      $('#clientsSummary').innerHTML = `<span style="color:var(--ink);font-weight:700;">共 ${act.length} 間公司 Total</span>${parts}<span>${groups} 個 Group</span>${nArch?`<span>📦 已封存 ${nArch}</span>`:''}<span id="clientsShown"></span>`;
     })();
     if(!companies.length){
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--slate);">未有Client資料，撳「＋ New Client」新增。<br>No clients yet — click "+ New Client" above.</td></tr>';
       return;
     }
-    let list = [...companies];
+    let list = companies.filter(c => showArchivedClients || !c.archived);
     if(q){
       list = list.filter(c => (c.companyEn||'').toLowerCase().includes(q) || (c.companyZh||'').toLowerCase().includes(q) || (c.brNumber||'').toLowerCase().includes(q) || (c.group||'').toLowerCase().includes(q) || (c.code||'').toLowerCase().includes(q));
     }
@@ -3889,8 +3905,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       const counts = countRecordsForCompany(co);
       const annualDateStr = (co.annualMonth && co.annualDay) ? `${co.annualDay} ${monthName(co.annualMonth)}` : '—';
       return `
-      <tr>
+      <tr${co.archived?' style="opacity:.62;background:rgba(0,0,0,.025);"':''}>
         <td style="padding:12px 20px;">
+          ${co.archived?`<div style="font-size:11.5px;color:#7a5a00;margin-bottom:3px;">📦 已封存 ${escHtml(co.archived)}${co.archiveNote?' · '+escHtml(co.archiveNote):''}</div>`:''}
           <div style="font-weight:700;color:var(--ink);display:flex;align-items:center;gap:6px;">${highlightMatch(co.companyEn, clientsSearchQuery)}<span class="jurisdiction-badge ${co.jurisdiction}">${co.jurisdiction}</span></div>
           ${co.companyZh ? `<div style="color:var(--slate);font-size:12.5px;">${highlightMatch(co.companyZh, clientsSearchQuery)}</div>` : ''}
           ${co.code ? `<div class="mono" style="font-size:11px;color:var(--slate);margin-top:2px;">Ref: ${escHtml(co.code)}</div>` : ''}
@@ -3905,6 +3922,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
           <div class="actions">
             <button class="icon-btn" data-action="history" data-id="${co.id}" title="文件紀錄 History">${HIST_ICON}</button>
             <button class="icon-btn" data-action="notes" data-id="${co.id}" title="睇Notes">📝</button>
+            ${co.archived ? `<button class="icon-btn" data-action="unarchive" data-id="${co.id}" title="還原 Restore">↩</button>` : `<button class="icon-btn" data-action="archive" data-id="${co.id}" title="封存 Archive">📦</button>`}
             <button class="icon-btn" data-action="edit" data-id="${co.id}" title="Edit">✎</button>
             <button class="icon-btn del" data-action="delete" data-id="${co.id}" title="Delete">🗑</button>
           </div>
@@ -3919,9 +3937,56 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         else if(btn.dataset.action==='history') openCompanyHistory(co);
         else if(btn.dataset.action==='notes') jumpToCompanyNotes(co.id, co.companyEn);
         else if(btn.dataset.action==='delete') deleteMasterCompany(co.id);
+        else if(btn.dataset.action==='archive') openArchiveModal(co);
+        else if(btn.dataset.action==='unarchive') unarchiveCompany(co);
       });
     });
   }
+  let showArchivedClients = false, archTarget = null;
+  function recsOfCompany(co){
+    const sn = r => (r.companyEn||'').trim().toLowerCase() === (co.companyEn||'').trim().toLowerCase();
+    return [
+      ...records.filter(r => r.companyId === co.id || (!r.companyId && sn(r) && (r.jurisdiction||'HK') === (co.jurisdiction||'HK'))),
+      ...deregRecords.filter(r => r.companyId === co.id || (!r.companyId && sn(r))),
+      ...otherRecords.filter(r => r.companyId === co.id || (!r.companyId && sn(r)))
+    ];
+  }
+  function openArchiveModal(co){
+    archTarget = co;
+    const n = recsOfCompany(co).length;
+    const open = companyHistoryItems(co).filter(i=>!i.done);
+    $('#archTitle').textContent = '📦 封存 ' + co.companyEn;
+    $('#archInfo').innerHTML = `將會封存呢間公司同佢 <b>${n}</b> 筆文件記錄（Annual / Dereg / Other）同 BR Fee。<br>封存後唔會再出現喺各列表、Followup、Calendar、每日提示，但隨時可以喺 Client Info 揀「顯示已封存」→ 睇返所有文件，或 ↩ 還原。`
+      + (open.length ? `<div style="margin-top:8px;padding:8px 10px;background:#fff4e0;border-radius:8px;color:#8a4b00;">⚠️ 仍有 <b>${open.length}</b> 項未完成：${open.slice(0,5).map(i=>escHtml(i.title)).join('、')}${open.length>5?' …':''}</div>` : '');
+    $('#archDate').value = localToday(); $('#archNote').value = '';
+    $('#archOverlay').classList.add('open');
+  }
+  function closeArchive(){ $('#archOverlay').classList.remove('open'); archTarget = null; }
+  async function unarchiveCompany(co){
+    if(!confirm(`還原「${co.companyEn}」？文件記錄會返返出各列表。`)) return;
+    pushUndo();
+    const d = co.archived;
+    recsOfCompany(co).forEach(r=>{ if(r.archived === d) delete r.archived; });
+    delete co.archived; delete co.archiveNote;
+    logActivity('Restore Company', co.companyEn, '封存日期 '+d);
+    await saveCompanies(); await saveData(); renderClients(); showToast('已還原');
+  }
+  $('#closeArch').addEventListener('click', closeArchive);
+  $('#archCancel').addEventListener('click', closeArchive);
+  $('#archOk').addEventListener('click', async ()=>{
+    const co = archTarget; if(!co) return;
+    const d = $('#archDate').value;
+    if(!isValidDateStr(d)){ showToast('請填封存日期'); return; }
+    const note = $('#archNote').value.trim();
+    pushUndo();
+    let n = 0;
+    recsOfCompany(co).forEach(r=>{ if(!r.archived){ r.archived = d; n++; } });
+    co.archived = d; if(note) co.archiveNote = note; else delete co.archiveNote;
+    logActivity('Archive Company', co.companyEn, `封存日期 ${d}，${n} 筆記錄${note?'；'+note:''}`);
+    closeArchive();
+    await saveCompanies(); await saveData(); renderClients(); showToast('已封存 '+co.companyEn);
+  });
+  $('#showArchived').addEventListener('change', e=>{ showArchivedClients = e.target.checked; renderClients(); });
   function openClientModal(co){
     clientEditingId = co ? co.id : null;
     $('#clientModalTitle').textContent = co ? '編輯 Edit Client' : '＋ New Client';
@@ -4436,7 +4501,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   function getFollowupWorkItems(rangeDays, includeHidden){
     const items = [];
     const keep = r => includeHidden || !fuIsHidden(r);
-    records.filter(r=>!isCompletedOverall(r) && keep(r)).forEach(r=>{
+    records.filter(r=>!r.archived && !isCompletedOverall(r) && keep(r)).forEach(r=>{
       const pd = primaryDeadline(r);
       const d = daysUntil(pd.date);
       if(d === null || isNaN(d)) return;
@@ -4797,7 +4862,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   function renderAnnualStats(){
-    const list = activeJurisdiction ? records.filter(r=>r.jurisdiction===activeJurisdiction) : records;
+    const list = (activeJurisdiction ? records.filter(r=>r.jurisdiction===activeJurisdiction) : records).filter(r=>!r.archived);
     const yList = list.filter(r=>{ if(activeYear && recordYearOf(r) !== activeYear) return false; return true; });
     const total = yList.length;
     const pending = yList.filter(r=>!isCompletedOverall(r)).length;
@@ -4843,7 +4908,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   function renderAnnualTabs(){
     document.querySelectorAll('.j-tab').forEach(btn=>btn.classList.toggle('active', btn.dataset.jur === activeJurisdiction));
     
-    const list = activeJurisdiction ? records.filter(r=>r.jurisdiction===activeJurisdiction) : records;
+    const list = (activeJurisdiction ? records.filter(r=>r.jurisdiction===activeJurisdiction) : records).filter(r=>!r.archived);
     const years = [...new Set(list.map(r => recordYearOf(r)).filter(Boolean))].sort();
     if(activeYear && !years.includes(activeYear)){
       const thisYear = String(new Date().getFullYear());
@@ -4870,6 +4935,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const fSec = $('#filterSecretary').value, fRo = $('#filterRO').value, fCr = $('#filterCR').value, fGroup = $('#filterGroup').value;
 
     let list = (activeJurisdiction ? records.filter(r=>r.jurisdiction===activeJurisdiction) : records).filter(r=>{
+      if(r.archived) return false;
       if(activeYear && recordYearOf(r) !== activeYear) return false;
       if(q && ![r.code,r.companyEn,r.companyZh,r.brNumber,r.secretary,r.ro,r.group].join(' ').toLowerCase().includes(q)) return false;
       if(fSec && r.secretary !== fSec) return false;
@@ -4984,8 +5050,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
 
   // --- DEREGISTRATION LOGIC ---
   function renderDeregStats(){
-    const total = deregRecords.length;
-    const completed = deregRecords.filter(r=>r.completed).length;
+    const dl = deregRecords.filter(r=>!r.archived);
+    const total = dl.length;
+    const completed = dl.filter(r=>r.completed).length;
     const wip = total - completed;
     $('#statsDereg').innerHTML = `
       <div class="stat"><div class="stat-num">${total}</div><div class="stat-label">總數 Total</div></div>
@@ -4997,6 +5064,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   function getFilteredDeregList(){
     const q = $('#searchInput').value.trim().toLowerCase();
     let list = deregRecords.filter(r => {
+      if(r.archived) return false;
       if(q && ![r.companyEn, r.brNumber].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
@@ -5052,6 +5120,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   function getFilteredOtherList(){
     const q = $('#searchInput').value.trim().toLowerCase();
     let list = otherRecords.filter(r => {
+      if(r.archived) return false;
       if(q && ![r.companyEn, r.brNumber, (r.docTypes||[]).join(' ')].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
