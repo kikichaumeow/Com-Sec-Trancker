@@ -391,7 +391,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   <div class="brand">
     <div class="chop-mark">妥</div>
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-05-v6</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-08-v7</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -643,13 +643,18 @@ body.off-view-payment .off-filing-col { display: none !important; }
           <input type="file" id="xlsxFile" accept=".xlsx,.xls,.csv" style="display:none;">
         </div>
         <div class="settings-tool-card">
+          <div class="settings-tool-title">🔗 自動連結公司 <span id="unlinkedCount" style="font-size:12px;font-weight:600;"></span></div>
+          <p>將未連結到公司名冊（冇 companyId）嘅 Annual / Dereg / Other 記錄，按「公司名 + 地區」連結；名冊搵唔到嘅會自動新增公司。可以用 Undo 復原。</p>
+          <button class="btn-secondary-outline" id="btnAutoLinkSet">立即連結</button>
+        </div>
+        <div class="settings-tool-card">
           <div class="settings-tool-title">🔄 同步公司名冊 → 記錄</div>
           <p>將 Client Info 嘅 Group / Code / 中文名 / BR# / Secretary / RO（非空白）寫入所有對應嘅 Annual / Dereg / Other 記錄，並連結同名未連結嘅記錄。</p>
           <button class="btn-secondary-outline" id="btnSyncCompanies">立即同步</button>
         </div>
         <div class="settings-tool-card">
           <div class="settings-tool-title">🔔 每日到期提醒</div>
-          <p>每日第一次開 app 時，彈出 BR Fee 同 Annual 即將到期嘅事項。</p>
+          <p>每日第一次開 app 時，彈出 BR Fee、Annual（HK / BVI / Cayman）同 Dereg 即將到期嘅事項。</p>
           <select id="alertDaysSel" style="padding:7px 10px;border:1px solid var(--hair-dark);border-radius:8px;"><option value="3">3 日內到期</option><option value="7">7 日內到期</option><option value="14">14 日內到期</option></select>
         </div>
         <div class="settings-tool-card">
@@ -2120,7 +2125,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-05-v6';
+  const APP_BUILD = '2026-12-08-v7';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -2856,7 +2861,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const added = companies.length - before;
     logActivity('Auto Link Companies', `${total} records linked, ${added} companies added`);
     await saveData(); await saveCompanies();
-    renderHealthPage(); updateSidebarBadges && updateSidebarBadges();
+    refreshUnlinked(); if(typeof updateSidebarBadges==='function') updateSidebarBadges();
     showToast(`已連結 ${total} 筆，新增 ${added} 間公司`);
   }
   async function healthSkip(all, d, on){
@@ -2885,7 +2890,10 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     else if(type==='company'){ const c = companies.find(x=>x.id===id); if(c){ showClientsPage(); setActive('clients'); openClientModal(c); } }
   }
   function showHealthPage(){ showPage('healthView'); currentPage = 'health'; renderHealthPage(); syncStickyHscroll(); }
-  function showSettingsPage(){ showPage('settingsView'); currentPage = 'settings'; syncAlertDaysSel(); syncStickyHscroll(); }
+  function unlinkedTotal(){ return [records, deregRecords, otherRecords].reduce((n,l)=>n+l.filter(r=>!r.archived && (!r.companyId || !companies.some(c=>c.id===r.companyId))).length, 0); }
+  function refreshUnlinked(){ const n = unlinkedTotal(), el = $('#unlinkedCount'); if(el){ el.textContent = n ? `（${n} 筆未連結）` : '（✅ 全部已連結）'; el.style.color = n ? '#b3261e' : '#1b7a4b'; } const b = $('#btnAutoLinkSet'); if(b) b.disabled = !n; }
+  function showSettingsPage(){ showPage('settingsView'); currentPage = 'settings'; syncAlertDaysSel(); refreshUnlinked(); syncStickyHscroll(); }
+  $('#btnAutoLinkSet').addEventListener('click', ()=>{ autoLinkCompanies(); });
   document.querySelectorAll('.sidebar-item').forEach(item=>{
     item.addEventListener('click', ()=>{
       if(item.classList.contains('disabled')){ showToast('未推出 Coming soon'); return; }
@@ -3445,7 +3453,23 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   });
   // --- DAILY DUE POPUP ---
   const DAILY_KEY = 'comsec-daily-popup';
+  function deregNextDate(r, N){
+    // deadline may be ISO or "DD-Mon" (yearless): pick the nearest upcoming occurrence within 0..N days
+    const dl = (r.deadline||'').trim(); if(!dl) return null;
+    if(/^\d{4}-\d{2}-\d{2}$/.test(dl)){ const d = daysUntil(dl); return (d!==null && d>=0 && d<=N) ? {date:dl, d} : null; }
+    const dm = parseDayMonth(dl); if(!dm) return null;
+    const mon = DM_MON3.indexOf(dm[1].toLowerCase()), y = new Date().getFullYear();
+    for(const yy of [y, y+1]){
+      const iso = `${yy}-${String(mon+1).padStart(2,'0')}-${dm[0]}`;
+      const d = daysUntil(iso); if(d!==null && !isNaN(d) && d>=0 && d<=N) return {date:iso, d};
+    }
+    return null;
+  }
   function dailyItems(){
+    forceAllScope = true;
+    try{ return dailyItemsInner(); } finally { forceAllScope = false; }
+  }
+  function dailyItemsInner(){
     const N = getAppSettings().alertDays, out = [];
     const inRange = d => d !== null && d >= 0 && d <= N;
     records.forEach(r=>{
@@ -3456,6 +3480,11 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     companies.forEach(co=>{
       if(!brQualifies(co)) return;
       (co.brFees||[]).forEach(f=>{ if(f.status==='Paid') return; const d = daysUntil(f.due); if(inRange(d)) out.push({kind:'br', id:co.id, year:f.year, name:co.companyEn||'', zh:co.companyZh||'', jur:'HK', label:'BR Fee', date:f.due, d}); });
+    });
+    deregRecords.forEach(r=>{
+      if(r.archived || r.completed || fuIsHidden(r)) return;
+      const x = deregNextDate(r, N); if(!x) return;
+      out.push({kind:'dereg', id:r.id, name:r.companyEn||'', zh:r.companyZh||'', jur:'HK', label:'Dereg', date:x.date, d:x.d});
     });
     out.sort((a,b)=> a.d-b.d || a.name.localeCompare(b.name));
     return out;
@@ -3471,11 +3500,12 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         <span class="jurisdiction-badge ${it.jur}">${escHtml(it.label)}</span>
         <span class="fu-when" style="min-width:110px;text-align:right;">${escHtml(it.date||'')} · ${it.d===0?'<b style="color:#b3261e;">今日</b>':it.d+' 日後'}</span>
         <button class="btn-secondary-outline daily-open" data-i="${i}" style="padding:5px 10px;font-size:12px;">✎ 開啟</button>
-      </div>`).join('') + (items.length>MAX ? `<div style="padding:10px 14px;color:var(--slate);font-size:12.5px;">另有 ${items.length-MAX} 項，請到 Annual / BR Fee 頁睇。</div>` : '');
+      </div>`).join('') + (items.length>MAX ? `<div style="padding:10px 14px;color:var(--slate);font-size:12.5px;">另有 ${items.length-MAX} 項，請到 Annual / Dereg / BR Fee 頁睇。</div>` : '');
     $('#dailyBody').querySelectorAll('.daily-open').forEach(b=>b.addEventListener('click', ()=>{
       const it = items[+b.dataset.i]; closeDaily();
       const setActive = mode => document.querySelectorAll('.sidebar-item').forEach(x=>x.classList.toggle('active', x.dataset.mode===mode));
       if(it.kind==='annual'){ const r = records.find(x=>x.id===it.id); if(r){ showModeContent('annual'); setActive('annual'); openModal(r); } }
+      else if(it.kind==='dereg'){ const r = deregRecords.find(x=>x.id===it.id); if(r){ showModeContent('dereg'); setActive('dereg'); openDeregModal(r); } }
       else { showBrPage(); setActive('brfee'); openBrModal(it.id, it.year); }
     }));
     $('#dailyOverlay').classList.add('open');
