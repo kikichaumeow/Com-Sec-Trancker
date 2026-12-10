@@ -389,9 +389,8 @@ body.off-view-payment .off-filing-col { display: none !important; }
 
 <div class="topbar">
   <div class="brand">
-    <div class="chop-mark">妥</div>
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-08-v7</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-10-v10</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -1353,6 +1352,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   </div>
 </div>
 
+<button id="toTopBtn" title="返上最頂 Back to top" aria-label="Back to top" style="position:fixed;right:22px;bottom:30px;z-index:45;width:52px;height:52px;border-radius:50%;border:2px solid #b3261e;background:var(--card);color:#b3261e;cursor:pointer;display:none;flex-direction:column;align-items:center;justify-content:center;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:0;"><span style="font-size:20px;font-weight:700;">▲</span></button>
 <div class="sticky-hscroll" id="stickyHscroll"><div class="sticky-hscroll-inner" id="stickyHscrollInner"></div></div>
 
 <div class="toast" id="toast"></div>
@@ -2125,7 +2125,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-08-v7';
+  const APP_BUILD = '2026-12-10-v10';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -2893,6 +2893,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   function unlinkedTotal(){ return [records, deregRecords, otherRecords].reduce((n,l)=>n+l.filter(r=>!r.archived && (!r.companyId || !companies.some(c=>c.id===r.companyId))).length, 0); }
   function refreshUnlinked(){ const n = unlinkedTotal(), el = $('#unlinkedCount'); if(el){ el.textContent = n ? `（${n} 筆未連結）` : '（✅ 全部已連結）'; el.style.color = n ? '#b3261e' : '#1b7a4b'; } const b = $('#btnAutoLinkSet'); if(b) b.disabled = !n; }
   function showSettingsPage(){ showPage('settingsView'); currentPage = 'settings'; syncAlertDaysSel(); refreshUnlinked(); syncStickyHscroll(); }
+  (function(){ const tb = $('#toTopBtn'); const upd = ()=>{ tb.style.display = (window.scrollY > 300) ? 'flex' : 'none'; };
+    window.addEventListener('scroll', upd, {passive:true}); upd();
+    tb.addEventListener('click', ()=> window.scrollTo({top:0, behavior:'smooth'})); })();
   $('#btnAutoLinkSet').addEventListener('click', ()=>{ autoLinkCompanies(); });
   document.querySelectorAll('.sidebar-item').forEach(item=>{
     item.addEventListener('click', ()=>{
@@ -3109,13 +3112,39 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   // fill missing BR due dates (popup)
   const brMissingVals = {};
   function brMissingCos(){ return companies.filter(c=>brQualifies(c) && !c.brOff && (!c.brDue || !isValidDateStr(c.brDue)) && !(c.brFees||[]).length); }
+  function brWhy(co){
+    const ours = getAppSettings().ourRO.map(x=>String(x).trim().toLowerCase());
+    const recRos = [...new Set(recsOfCompany(co).map(r=>(r.ro||'').trim()).filter(Boolean))];
+    if(co.archived) return {t:`📦 已封存（${co.archived}）`, a:null};
+    if((co.jurisdiction||'HK') !== 'HK') return {t:`唔係 HK 公司（${co.jurisdiction}），BR Fee 只追蹤 HK`, a:null};
+    const ro = (co.ro||'').trim();
+    if(!ro || !ours.includes(ro.toLowerCase())){
+      const hit = recRos.filter(x=>ours.includes(x.toLowerCase()));
+      return {t:`公司名冊（Client Info）嘅 RO ${ro?'係「'+escHtml(ro)+'」':'係空白'}，唔喺「我哋嘅 RO」名單入面。${hit.length?`<br>但佢嘅文件記錄 RO 係「${hit.map(escHtml).join('、')}」— Annual 頁顯示嘅係記錄 RO，BR Fee 以公司名冊 RO 為準。`:''}`, a:'edit', al:'✎ 改 Client Info 嘅 RO'};
+    }
+    if(co.brOff) return {t:'之前刪除咗所有 BR fee，所以停咗追蹤', a:'on', al:'重新開啟追蹤'};
+    if((co.brFees||[]).length) return {t:`已經有 BR Fee 記錄（${co.brFees.map(f=>f.year).join('、')}），喺 BR Fee 頁搵`, a:'page', al:'去 BR Fee 頁'};
+    if(co.brDue && isValidDateStr(co.brDue)) return {t:`已有 BR 到期日 ${escHtml(co.brDue)}，BR Fee 頁會自動生成`, a:'page', al:'去 BR Fee 頁'};
+    return {t:'符合條件', a:null};
+  }
+  function brWhyList(q){
+    const hits = companies.filter(c=>[c.companyEn,c.companyZh,c.brNumber].join(' ').toLowerCase().includes(q)).slice(0,8);
+    if(!hits.length) return '<div style="padding:24px;text-align:center;color:var(--slate);">公司名冊搵唔到呢間公司</div>';
+    return '<div style="padding:8px 12px;font-size:12px;color:var(--slate);">呢啲公司唔喺「待填 BR 到期日」名單，原因：</div>' + hits.map(c=>{ const w = brWhy(c); return `<div style="padding:8px 12px;border-bottom:1px solid var(--hair);"><div style="font-weight:600;font-size:13px;">${escHtml(c.companyEn)}</div><div style="font-size:12.5px;color:#8a4b00;margin:3px 0;">${w.t}</div>${w.a?`<button class="btn-secondary-outline br-why-act" data-a="${w.a}" data-id="${escHtml(c.id)}" style="padding:4px 10px;font-size:12px;">${w.al}</button>`:''}</div>`; }).join('');
+  }
   function renderBrMissing(){
     const q = ($('#brMissingSearch').value||'').trim().toLowerCase();
     const list = brMissingCos().filter(c=>!q || [c.companyEn,c.companyZh,c.brNumber].join(' ').toLowerCase().includes(q));
     $('#brMissingList').innerHTML = list.length ? list.map(c=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--hair);">
       <div style="flex:1;min-width:0;"><div style="font-weight:600;font-size:13px;">${escHtml(c.companyEn)}</div><div style="font-size:11.5px;color:var(--slate);">${escHtml(c.companyZh||'')} ${c.brNumber?'· BR# '+escHtml(c.brNumber):''}</div></div>
       <input type="text" class="br-miss-in" data-id="${escHtml(c.id)}" value="${escHtml(brMissingVals[c.id]||'')}" placeholder="YYYY-MM-DD" maxlength="10" inputmode="numeric" style="width:130px;padding:6px 8px;border:1px solid var(--hair-dark);border-radius:6px;">
-    </div>`).join('') : '<div style="padding:24px;text-align:center;color:var(--slate);">冇需要填寫嘅公司 ✅</div>';
+    </div>`).join('') : (q ? brWhyList(q) : '<div style="padding:24px;text-align:center;color:var(--slate);">冇需要填寫嘅公司 ✅</div>');
+    $('#brMissingList').querySelectorAll('.br-why-act').forEach(b=>b.addEventListener('click', async ()=>{
+      const co = companies.find(c=>c.id===b.dataset.id); if(!co) return;
+      if(b.dataset.a==='edit'){ closeBrMissing(); openClientModal(co); }
+      else if(b.dataset.a==='on'){ delete co.brOff; await saveCompanies(); showToast('已重新開啟 BR 追蹤'); renderBrMissing(); }
+      else if(b.dataset.a==='page'){ closeBrMissing(); showBrPage(); }
+    }));
     $('#brMissingList').querySelectorAll('.br-miss-in').forEach(inp=>inp.addEventListener('input', ()=>{
       let v = inp.value.replace(/[^\d-]/g,'');
       if(/^\d{8}$/.test(v)) v = v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6);
