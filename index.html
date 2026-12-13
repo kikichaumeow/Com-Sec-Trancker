@@ -390,7 +390,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
 <div class="topbar">
   <div class="brand">
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-10-v10</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-13-v11</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -537,12 +537,17 @@ body.off-view-payment .off-filing-col { display: none !important; }
         <button class="btn-secondary-outline" id="btnMergeCompanies">🔗 合併重複公司</button>
         <label style="font-size:13px;color:var(--slate);display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="showArchived"> 顯示已封存 Archived <span id="archCount"></span></label>
       </div>
+      <div id="clientBulkBar" style="display:none;margin:0 0 10px;padding:10px 14px;background:#eef3ff;border:1px solid #c9d6f5;border-radius:10px;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;">
+        <b id="cbCount"></b>
+        <button class="btn-new" id="cbEdit" style="padding:7px 14px;font-size:13px;">✎ 批量改 Secretary / RO</button>
+        <button class="btn-secondary-outline" id="cbClear" style="padding:6px 12px;font-size:13px;">取消選擇</button>
+      </div>
       <div id="clientsSummary" style="margin:0 0 10px;font-size:13px;color:var(--slate);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;"></div>
       <div class="table-wrap" style="padding:0; background:var(--card); border-radius:10px; border:1px solid var(--hair);">
         <table style="min-width:900px;">
           <thead>
             <tr>
-              <th style="padding:14px 20px;">Company / 中文名稱</th>
+              <th style="padding:14px 20px;"><label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="cbAll" title="全選而家見到嘅公司"> Company / 中文名稱</label></th>
               <th>Group</th>
               <th>BR. NO.</th>
               <th>Secretary</th>
@@ -1247,6 +1252,20 @@ body.off-view-payment .off-filing-col { display: none !important; }
     <h2><span id="histTitle">🗂 文件紀錄</span><button id="closeHist">✕</button></h2>
     <div id="histBody" style="max-height:66vh;overflow:auto;"></div>
     <div class="modal-actions"><button class="btn-secondary" id="histClose2">Close</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="cbOverlay">
+  <div class="modal" style="max-width:640px;">
+    <h2><span id="cbTitle">✎ 批量改</span><button id="closeCb">✕</button></h2>
+    <div style="font-size:12.5px;color:var(--slate);margin-bottom:10px;">空白 = 唔改。改完會同步入佢哋所有 Annual / Dereg / Other 記錄，可以 Undo。</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:200px;"><label style="font-size:12px;color:var(--slate);">新 Secretary</label><input type="text" id="cbSec" list="cbSecList" style="width:100%;margin-top:4px;"><datalist id="cbSecList"></datalist></div>
+      <div style="flex:1;min-width:200px;"><label style="font-size:12px;color:var(--slate);">新 RO</label><input type="text" id="cbRo" list="cbRoList" style="width:100%;margin-top:4px;"><datalist id="cbRoList"></datalist></div>
+    </div>
+    <div id="cbPreview" style="margin-top:12px;max-height:40vh;overflow:auto;border:1px solid var(--hair);border-radius:8px;font-size:13px;"></div>
+    <div id="cbBrNote" style="margin-top:8px;font-size:12.5px;color:#8a4b00;"></div>
+    <div class="modal-actions"><button class="btn-secondary" id="cbCancel">Cancel</button><button class="btn-new" id="cbOk">確認更改</button></div>
   </div>
 </div>
 
@@ -2125,7 +2144,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-10-v10';
+  const APP_BUILD = '2026-12-13-v11';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -3956,6 +3975,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     }
     if(q){ const sh=$('#clientsShown'); if(sh) sh.textContent = `搜尋結果 ${list.length} 間`; }
     list.sort((a,b)=>(a.companyEn||'').localeCompare(b.companyEn||''));
+    clientsVisibleIds = list.map(c=>c.id);
     if(!list.length){
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--slate);">搵唔到符合嘅Client。<br>No matching clients.</td></tr>';
       return;
@@ -3966,6 +3986,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       return `
       <tr${co.archived?' style="opacity:.62;background:rgba(0,0,0,.025);"':''}>
         <td style="padding:12px 20px;">
+          <input type="checkbox" class="cb-row" data-id="${escHtml(co.id)}" ${clientSel.has(co.id)?'checked':''} style="float:left;margin:4px 10px 0 -6px;">
           ${co.archived?`<div style="font-size:11.5px;color:#7a5a00;margin-bottom:3px;">📦 已封存 ${escHtml(co.archived)}${co.archiveNote?' · '+escHtml(co.archiveNote):''}</div>`:''}
           <div style="font-weight:700;color:var(--ink);display:flex;align-items:center;gap:6px;">${highlightMatch(co.companyEn, clientsSearchQuery)}<span class="jurisdiction-badge ${co.jurisdiction}">${co.jurisdiction}</span></div>
           ${co.companyZh ? `<div style="color:var(--slate);font-size:12.5px;">${highlightMatch(co.companyZh, clientsSearchQuery)}</div>` : ''}
@@ -3988,6 +4009,8 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         </td>
       </tr>`;
     }).join('');
+    tbody.querySelectorAll('.cb-row').forEach(cb=>cb.addEventListener('change', ()=>{ if(cb.checked) clientSel.add(cb.dataset.id); else clientSel.delete(cb.dataset.id); cbRefresh(); }));
+    cbRefresh();
     tbody.querySelectorAll('button[data-action]').forEach(btn=>{
       btn.addEventListener('click', ()=>{
         const co = companies.find(c=>c.id===btn.dataset.id);
@@ -4002,6 +4025,74 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     });
   }
   let showArchivedClients = false, archTarget = null;
+  const clientSel = new Set(); let clientsVisibleIds = [];
+  function cbRefresh(){
+    [...clientSel].forEach(id=>{ if(!companies.some(c=>c.id===id)) clientSel.delete(id); });
+    const n = clientSel.size, bar = $('#clientBulkBar');
+    bar.style.display = n ? 'flex' : 'none';
+    $('#cbCount').textContent = `已選 ${n} 間公司`;
+    const all = $('#cbAll'); const vis = clientsVisibleIds.length;
+    const selVis = clientsVisibleIds.filter(id=>clientSel.has(id)).length;
+    all.checked = vis>0 && selVis===vis; all.indeterminate = selVis>0 && selVis<vis;
+  }
+  $('#cbAll').addEventListener('change', e=>{
+    clientsVisibleIds.forEach(id=>{ if(e.target.checked) clientSel.add(id); else clientSel.delete(id); });
+    renderClients();
+  });
+  $('#cbClear').addEventListener('click', ()=>{ clientSel.clear(); renderClients(); });
+  function cbTargets(){ return companies.filter(c=>clientSel.has(c.id)); }
+  function cbPlan(){
+    const ns = $('#cbSec').value.trim(), nr = $('#cbRo').value.trim();
+    return cbTargets().map(c=>{
+      const secCh = ns && (c.secretary||'') !== ns, roCh = nr && (c.ro||'') !== nr;
+      const q0 = brQualifies(c), q1 = roCh ? brQualifies({...c, ro:nr}) : q0;
+      return {c, secCh, roCh, brAdd: !q0 && q1, brDrop: q0 && !q1};
+    });
+  }
+  function cbRenderPreview(){
+    const ns = $('#cbSec').value.trim(), nr = $('#cbRo').value.trim();
+    const plan = cbPlan(), chg = plan.filter(x=>x.secCh||x.roCh);
+    $('#cbPreview').innerHTML = plan.map(x=>{
+      const parts = [];
+      if(x.secCh) parts.push(`Secretary：${escHtml(x.c.secretary||'—')} → <b>${escHtml(ns)}</b>`);
+      if(x.roCh) parts.push(`RO：${escHtml(x.c.ro||'—')} → <b>${escHtml(nr)}</b>`);
+      return `<div style="padding:7px 12px;border-bottom:1px solid var(--hair);${parts.length?'':'opacity:.5;'}"><div style="font-weight:600;">${escHtml(x.c.companyEn)}</div><div style="font-size:12px;color:var(--slate);">${parts.length?parts.join('　'):'不變'}</div></div>`;
+    }).join('');
+    const add = plan.filter(x=>x.brAdd).length, drop = plan.filter(x=>x.brDrop).length;
+    $('#cbBrNote').textContent = (add||drop) ? `BR Fee：${add} 間會加入追蹤，${drop} 間會移出追蹤` : '';
+    $('#cbOk').disabled = !chg.length; $('#cbOk').textContent = chg.length ? `確認更改 ${chg.length} 間` : '確認更改';
+  }
+  function openCbModal(){
+    const uniq = k => [...new Set(companies.map(c=>(c[k]||'').trim()).filter(Boolean))].sort();
+    $('#cbSecList').innerHTML = uniq('secretary').map(v=>`<option value="${escHtml(v)}">`).join('');
+    $('#cbRoList').innerHTML = uniq('ro').map(v=>`<option value="${escHtml(v)}">`).join('');
+    $('#cbSec').value = ''; $('#cbRo').value = '';
+    $('#cbTitle').textContent = `✎ 批量改 Secretary / RO（${clientSel.size} 間）`;
+    cbRenderPreview(); $('#cbOverlay').classList.add('open');
+  }
+  const closeCb = ()=> $('#cbOverlay').classList.remove('open');
+  $('#cbEdit').addEventListener('click', openCbModal);
+  $('#closeCb').addEventListener('click', closeCb);
+  $('#cbCancel').addEventListener('click', closeCb);
+  $('#cbSec').addEventListener('input', cbRenderPreview);
+  $('#cbRo').addEventListener('input', cbRenderPreview);
+  $('#cbOk').addEventListener('click', async ()=>{
+    const ns = $('#cbSec').value.trim(), nr = $('#cbRo').value.trim();
+    const plan = cbPlan().filter(x=>x.secCh||x.roCh); if(!plan.length) return;
+    pushUndo();
+    let recN = 0;
+    plan.forEach(x=>{
+      const f = [];
+      if(x.secCh){ x.c.secretary = ns; f.push('secretary'); }
+      if(x.roCh){ x.c.ro = nr; f.push('ro'); }
+      recN += pushCompanyToRecords(x.c, null, f, true).n;
+    });
+    const what = [ns?`Secretary → ${ns}`:'', nr?`RO → ${nr}`:''].filter(Boolean).join('；');
+    logActivity('Bulk Edit Client', `${plan.length} 間公司`, `${what}；同步 ${recN} 筆記錄`);
+    closeCb(); clientSel.clear();
+    await saveCompanies(); await saveData(); renderClients();
+    showToast(`已更改 ${plan.length} 間公司，同步 ${recN} 筆記錄`);
+  });
   function recsOfCompany(co){
     const sn = r => (r.companyEn||'').trim().toLowerCase() === (co.companyEn||'').trim().toLowerCase();
     return [
