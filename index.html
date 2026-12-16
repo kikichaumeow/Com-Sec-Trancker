@@ -450,6 +450,11 @@ body.off-view-payment .off-filing-col { display: none !important; }
       BR Fee
       <span class="sidebar-badge" id="brBadge" style="display:none;">0</span>
     </div>
+    <div class="sidebar-item" data-mode="comsecfee">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M15 8.5c-.6-.9-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.3 0-2.4-.6-3-1.5M12 5.5V7m0 10v1.5"/></svg>
+      Comsec Fee 🔒
+      <span class="sidebar-badge" id="feeBadge" style="display:none;"></span>
+    </div>
     <div class="sidebar-item" data-mode="messages">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       Messages
@@ -625,6 +630,56 @@ body.off-view-payment .off-filing-col { display: none !important; }
           <thead><tr><th style="padding:12px 8px 12px 16px;width:28px;"><input type="checkbox" id="brChkAll"></th><th style="padding:12px 16px;">Company</th><th>BR#</th><th>Due</th><th>Status</th><th>Paid</th><th>Amount</th><th>Method</th><th>Client Settled</th><th>Note</th><th></th></tr></thead>
           <tbody id="brTbody"></tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- Comsec Fee View (password protected) -->
+    <div id="feeView" class="page-view" style="display:none;">
+      <div class="page-view-head">
+        <h2>💰 Comsec Fee 秘書費收款</h2>
+        <p>追蹤公司秘書費（Invoice）收咗未。Invoice No. 同公司名自己輸入；收款後唔會自動帶落下一年。</p>
+      </div>
+      <div id="feeLock" style="display:none;max-width:360px;margin:40px auto;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:28px;text-align:center;">
+        <div style="font-size:34px;">🔒</div>
+        <h3 style="font-family:var(--font-display);margin:8px 0 14px;">請輸入密碼 Password</h3>
+        <input type="password" id="feePwd" autocomplete="off" placeholder="Password" style="width:100%;padding:10px 12px;border:1px solid var(--hair-dark);border-radius:7px;font-size:15px;text-align:center;margin-bottom:12px;">
+        <button class="btn-primary" id="feePwdBtn" style="width:100%;">解鎖 Unlock</button>
+        <div id="feePwdErr" style="color:var(--chop);font-size:12.5px;margin-top:10px;min-height:16px;"></div>
+      </div>
+      <div id="feeBody" style="display:none;">
+        <div id="feeStats" class="stats" style="margin-bottom:12px;grid-template-columns:repeat(3,1fr);"></div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
+          <div id="feePills" class="filter-pills"></div>
+          <input type="text" id="feeSearch" placeholder="搜尋公司 / Invoice No. …" style="padding:7px 12px;border:1px solid var(--hair-dark);border-radius:8px;min-width:220px;">
+          <span id="feeCount" style="font-size:12px;color:var(--slate);"></span>
+          <span style="flex:1"></span>
+          <button class="btn-secondary-outline" id="feeLockBtn" style="padding:8px 14px;">🔒 鎖定 Lock</button>
+          <button class="btn-primary" id="feeAddBtn">＋ 新增 Add Invoice</button>
+        </div>
+        <div class="table-wrap" style="padding:0;background:var(--card);border-radius:10px;border:1px solid var(--hair);">
+          <table style="min-width:900px;">
+            <thead><tr><th style="padding:12px 16px;">Invoice No.</th><th>Company</th><th>Amount (HK$)</th><th>Status</th><th>Paid Date</th><th>Payment Method</th><th>Note</th><th></th></tr></thead>
+            <tbody id="feeTbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="overlay" id="feeOverlay">
+        <div class="modal" style="max-width:560px;">
+          <h2><span id="feeModalTitle">新增 Invoice</span><button type="button" id="feeModalClose">✕</button></h2>
+          <div class="form-grid">
+            <div><label class="required">Invoice No.</label><input type="text" id="fee_no" placeholder="例如 INV-2026-001"></div>
+            <div><label class="required">Amount 銀碼 (HK$)</label><input type="text" id="fee_amount" inputmode="decimal" placeholder="0.00"></div>
+            <div class="full"><label class="required">Company 公司</label><div style="position:relative;"><input type="text" id="fee_company" autocomplete="off" placeholder="自己輸入公司名，或打字搜尋已有公司"><div id="feeSuggest" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:60;background:#fff;border:1px solid var(--hair-dark);border-radius:7px;max-height:220px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.15);"></div></div></div>
+            <div><label>Status 狀態</label><select id="fee_status"><option value="Unpaid">Unpaid 未收</option><option value="Paid">Paid 已收</option></select></div>
+            <div><label>Paid Date 付款日期</label><input type="date" id="fee_paidDate"></div>
+            <div class="full"><label>Payment Method 付款方法</label><select id="fee_method"><option value="">—</option><option>Cheque</option><option>Bank in slip</option><option>Online bank transfer</option><option>FPS</option><option>Cash</option></select></div>
+            <div class="full"><label>Note 備註</label><textarea id="fee_note"></textarea></div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn-delete" id="feeDelBtn" style="display:none;">刪除 Delete</button>
+            <div class="modal-actions-right"><button type="button" class="btn-secondary" id="feeCancelBtn">取消</button><button type="button" class="btn-primary" id="feeSaveBtn">儲存 Save</button></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1403,6 +1458,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   let records = [];
   let deregRecords = [];
   let otherRecords = [];
+  let feeRecords = []; // Comsec fee tracker (password protected view)
   let appSettings = [];
   let companies = [];
   let notes = [];
@@ -1530,7 +1586,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   let redoStack = [];
   // Exclude activityLogs from snapshot so it doesn't get reverted during Undo (Audit logs should be permanent)
   function snapshotState(){
-    return JSON.stringify({records, deregRecords, otherRecords, companies, notes, messageTemplates});
+    return JSON.stringify({records, deregRecords, otherRecords, feeRecords, companies, notes, messageTemplates});
   }
   function pushUndo(){
     undoStack.push(snapshotState());
@@ -1554,7 +1610,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const snap = JSON.parse(undoStack.pop());
     records = snap.records || [];
     deregRecords = snap.deregRecords || [];
-    otherRecords = snap.otherRecords || [];
+    otherRecords = snap.otherRecords || []; feeRecords = snap.feeRecords || [];
     companies = snap.companies || [];
     notes = snap.notes || [];
     messageTemplates = snap.messageTemplates || [];
@@ -1572,7 +1628,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const snap = JSON.parse(redoStack.pop());
     records = snap.records || [];
     deregRecords = snap.deregRecords || [];
-    otherRecords = snap.otherRecords || [];
+    otherRecords = snap.otherRecords || []; feeRecords = snap.feeRecords || [];
     companies = snap.companies || [];
     notes = snap.notes || [];
     messageTemplates = snap.messageTemplates || [];
@@ -1936,7 +1992,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         const payload = JSON.parse(res.value);
         records = (payload.records || []).map(migrateComplianceItems);
         deregRecords = payload.deregRecords || [];
-        otherRecords = payload.otherRecords || [];
+        otherRecords = payload.otherRecords || []; feeRecords = payload.feeRecords || [];
         activityLogs = payload.activityLogs || [];
       } else { records = seedAnnual; deregRecords = seedDereg; await saveData(); }
     }catch(e){ records = seedAnnual; deregRecords = seedDereg; }
@@ -2072,7 +2128,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if(lastFolderBackupDate === today) return;
     try{
       const filename = `comsec-backup-${today}.json`;
-      const content = JSON.stringify({records, deregRecords, otherRecords, companies, notes, messageTemplates, activityLogs, backedUpAt: new Date().toISOString()}, null, 2);
+      const content = JSON.stringify({records, deregRecords, otherRecords, feeRecords, companies, notes, messageTemplates, activityLogs, backedUpAt: new Date().toISOString()}, null, 2);
       const fileHandle = await backupFolderHandle.getFileHandle(filename, {create: true});
       const writable = await fileHandle.createWritable();
       await writable.write(content);
@@ -2104,7 +2160,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       const now = new Date();
       const pad = n => String(n).padStart(2,'0');
       const filename = `comsec-autosave-${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}.json`;
-      const content = JSON.stringify({records, deregRecords, otherRecords, companies, notes, messageTemplates, activityLogs, backedUpAt: now.toISOString()}, null, 2);
+      const content = JSON.stringify({records, deregRecords, otherRecords, feeRecords, companies, notes, messageTemplates, activityLogs, backedUpAt: now.toISOString()}, null, 2);
       const fileHandle = await backupFolderHandle.getFileHandle(filename, {create: true});
       const writable = await fileHandle.createWritable();
       await writable.write(content);
@@ -2186,7 +2242,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
           try{
             records = (diskPayload.records||[]).map(migrateComplianceItems);
             deregRecords = diskPayload.deregRecords || [];
-            otherRecords = diskPayload.otherRecords || [];
+            otherRecords = diskPayload.otherRecords || []; feeRecords = diskPayload.feeRecords || [];
             companies = diskPayload.companies || companies;
             notes = diskPayload.notes || notes;
             messageTemplates = diskPayload.messageTemplates || messageTemplates;
@@ -2216,7 +2272,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       }
 
       const newRev = Math.max(diskRev, linkedFileRev) + 1;
-      const newContent = JSON.stringify({records, deregRecords, otherRecords, companies, notes, messageTemplates, activityLogs, _rev: newRev, appBuild: (diskPayload && diskPayload.appBuild && String(diskPayload.appBuild) > APP_BUILD) ? diskPayload.appBuild : APP_BUILD}, null, 2);
+      const newContent = JSON.stringify({records, deregRecords, otherRecords, feeRecords, companies, notes, messageTemplates, activityLogs, _rev: newRev, appBuild: (diskPayload && diskPayload.appBuild && String(diskPayload.appBuild) > APP_BUILD) ? diskPayload.appBuild : APP_BUILD}, null, 2);
       const writable = await linkedFileHandle.createWritable();
       await writable.write(newContent);
       await writable.close();
@@ -2281,7 +2337,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         checkStalePayload(payload);
         records = (payload.records||[]).map(migrateComplianceItems);
         deregRecords = payload.deregRecords || [];
-        otherRecords = payload.otherRecords || [];
+        otherRecords = payload.otherRecords || []; feeRecords = payload.feeRecords || [];
         companies = payload.companies || companies;
         notes = payload.notes || notes;
         messageTemplates = payload.messageTemplates || messageTemplates;
@@ -2320,7 +2376,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         pushUndo(); // so user can undo if they loaded wrong file
         records = (payload.records||[]).map(migrateComplianceItems);
         deregRecords = payload.deregRecords || [];
-        otherRecords = payload.otherRecords || [];
+        otherRecords = payload.otherRecords || []; feeRecords = payload.feeRecords || [];
         companies = payload.companies || companies;
         notes = payload.notes || notes;
         messageTemplates = payload.messageTemplates || messageTemplates;
@@ -2352,7 +2408,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       checkStalePayload(payload);
       records = (payload.records||[]).map(migrateComplianceItems);
       deregRecords = payload.deregRecords || [];
-      otherRecords = payload.otherRecords || [];
+      otherRecords = payload.otherRecords || []; feeRecords = payload.feeRecords || [];
       companies = payload.companies || companies;
       notes = payload.notes || notes;
       messageTemplates = payload.messageTemplates || messageTemplates;
@@ -2423,7 +2479,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       date: today,
       ts: new Date().toISOString(),
       counts: { records: records.length, deregRecords: deregRecords.length, otherRecords: otherRecords.length, companies: companies.length },
-      snapshot: { records, deregRecords, otherRecords, companies, notes, messageTemplates }
+      snapshot: { records, deregRecords, otherRecords, feeRecords, companies, notes, messageTemplates }
     });
     if(localBackups.length > BACKUP_RETAIN_DAYS) localBackups.length = BACKUP_RETAIN_DAYS;
     await saveLocalBackups();
@@ -2437,15 +2493,15 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     return {url:(u||'').trim().replace(/\/+$/,'').replace(/\/rest\/v1$/,'').replace(/\/+$/,''), key:(k||'').trim()};
   }
   function cloudOn(){ const c = cloudCfg(); return !!(c.url && c.key); }
-  const CLOUD_COLS = ['records','deregRecords','otherRecords','companies','notes','messageTemplates','activityLogs','settings'];
+  const CLOUD_COLS = ['records','deregRecords','otherRecords','feeRecords','companies','notes','messageTemplates','activityLogs','settings'];
   let cloudSnap = {};          // 'collection|id' -> JSON string as last synced with cloud
   let cloudBusy = false, cloudDirty = false, cloudReady = false, cloudLastOk = '';
   function cloudSetStatus(t, bad){ const el = document.getElementById('cloudStatus'); if(el){ el.textContent = t; el.style.color = bad ? '#b3261e' : ''; } }
-  function cloudGetState(){ return {records, deregRecords, otherRecords, companies, notes, messageTemplates, activityLogs, settings: appSettings}; }
+  function cloudGetState(){ return {records, deregRecords, otherRecords, feeRecords, companies, notes, messageTemplates, activityLogs, settings: appSettings}; }
   function cloudSetState(st){
     records = (st.records||[]).map(migrateComplianceItems);
     appSettings = st.settings||[]; try{ localStorage.setItem('comsec-settings', JSON.stringify(appSettings)); }catch(e){}
-    deregRecords = st.deregRecords||[]; otherRecords = st.otherRecords||[];
+    deregRecords = st.deregRecords||[]; otherRecords = st.otherRecords||[]; feeRecords = st.feeRecords||[];
     companies = st.companies||[]; notes = st.notes||[]; messageTemplates = st.messageTemplates||[];
     activityLogs = (st.activityLogs||[]).sort((a,b)=> (b.time||'').localeCompare(a.time||'')).slice(0,1000);
   }
@@ -2581,7 +2637,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   async function saveData(){
     await maybeTakeDailyBackup();
     await maybeWriteFolderBackup();
-    await storageSet(RECORDS_KEY, JSON.stringify({records, deregRecords, otherRecords, activityLogs}), true);
+    await storageSet(RECORDS_KEY, JSON.stringify({records, deregRecords, otherRecords, feeRecords, activityLogs}), true);
     await writeToLinkedFile();
     await cloudPush();
   }
@@ -2682,7 +2738,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
 
   // --- SIDEBAR / TOP-LEVEL PAGES ---
   let currentPage = 'annual'; 
-  const ALL_PAGE_IDS = ['modeContent','messagesView','notesView','logView','clientsView','calendarView','followupView','healthView','brView','settingsView'];
+  const ALL_PAGE_IDS = ['feeView','modeContent','messagesView','notesView','logView','clientsView','calendarView','followupView','healthView','brView','settingsView'];
   function showPage(pageId){
     ALL_PAGE_IDS.forEach(id => { $('#'+id).style.display = (id===pageId) ? '' : 'none'; });
   }
@@ -2929,6 +2985,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       else if(mode === 'calendar') showCalendarPage();
       else if(mode === 'followup') showFollowupPage();
       else if(mode === 'brfee') showBrPage();
+      else if(mode === 'comsecfee') showFeePage();
       else if(mode === 'settings') showSettingsPage();
       else showModeContent(mode);
     });
@@ -2943,6 +3000,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     else if(currentPage === 'calendar') renderCalendar();
     else if(currentPage === 'followup') renderFollowupPage();
     else if(currentPage === 'brfee') renderBrPage();
+    else if(currentPage === 'comsecfee') renderFeePage();
     else renderAppView();
   }
 
@@ -4354,7 +4412,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         pushUndo();
         records = (b.snapshot.records||[]).map(migrateComplianceItems);
         deregRecords = b.snapshot.deregRecords || [];
-        otherRecords = b.snapshot.otherRecords || [];
+        otherRecords = b.snapshot.otherRecords || []; feeRecords = b.snapshot.feeRecords || [];
         companies = b.snapshot.companies || [];
         notes = b.snapshot.notes || [];
         messageTemplates = b.snapshot.messageTemplates || [];
@@ -6315,7 +6373,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     $('#btnSbPull').addEventListener('click', async ()=>{ if(!cloudOn()){ showToast('未設定雲端'); return; } if(!cloudReady){ showToast('雲端未連接，請重新載入頁面'); return; } await cloudPull(true); showToast('已由雲端更新'); });
   })();
   $('#btnExportJson').addEventListener('click', ()=>{
-    const blob = new Blob([JSON.stringify({records, deregRecords, otherRecords, companies, notes, messageTemplates, activityLogs, exportedAt: new Date().toISOString()}, null, 2)], {type:'application/json'});
+    const blob = new Blob([JSON.stringify({records, deregRecords, otherRecords, feeRecords, companies, notes, messageTemplates, activityLogs, exportedAt: new Date().toISOString()}, null, 2)], {type:'application/json'});
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'comsec-data.json';
     document.body.appendChild(a); a.click(); document.body.removeChild(a); showToast('已匯出 comsec-data.json');
   });
@@ -6326,7 +6384,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       const payload = JSON.parse(await file.text());
       const inRecs = (payload.records||[]).map(migrateComplianceItems);
       const inDereg = payload.deregRecords || [];
-      const inOther = payload.otherRecords || [];
+      const inOther = payload.otherRecords || []; const inFee = payload.feeRecords || [];
       const inCos = payload.companies || [];
       const inNotes = payload.notes || [];
       const inTemplates = payload.messageTemplates || [];
@@ -6360,7 +6418,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         };
         records = mergeArr(records, inRecs, migrateComplianceItems);
         deregRecords = mergeArr(deregRecords, inDereg, null);
-        otherRecords = mergeArr(otherRecords, inOther, null);
+        otherRecords = mergeArr(otherRecords, inOther, null); feeRecords = mergeArr(feeRecords, inFee, null);
         companies = mergeArr(companies, inCos, null);
         notes = mergeArr(notes, inNotes, null);
         if(inTemplates.length) messageTemplates = mergeArr(messageTemplates, inTemplates, null);
@@ -6379,7 +6437,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
           pushUndo();
           records = inRecs;
           deregRecords = inDereg;
-          otherRecords = inOther;
+          otherRecords = inOther; feeRecords = inFee;
           companies = inCos;
           notes = inNotes;
           if(inTemplates.length) messageTemplates = inTemplates;
@@ -6436,6 +6494,123 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       const newPos = posForDigitCount(formatted, digitsBeforeCursor);
       try{ el.setSelectionRange(newPos, newPos); }catch(e2){}
     }
+  });
+
+  // ===== COMSEC FEE (password protected) =====
+  const FEE_PWD = '9426';
+  const FEE_METHODS = ['Cheque','Bank in slip','Online bank transfer','FPS','Cash'];
+  let feeFilter = 'all', feeQuery = '', feeEditingId = null;
+  const feeUnlocked = () => { try{ return sessionStorage.getItem('comsec-fee-ok') === '1'; }catch(e){ return false; } };
+  const feeAmt = v => { const n = parseFloat(String(v||'').replace(/[,\s$]/g,'')); return isNaN(n) ? 0 : n; };
+  const feeMoney = n => n.toLocaleString('en-HK',{minimumFractionDigits:2,maximumFractionDigits:2});
+  function showFeePage(){ showPage('feeView'); currentPage = 'comsecfee'; renderFeePage(); syncStickyHscroll(); }
+  function renderFeePage(){
+    const locked = !feeUnlocked();
+    $('#feeLock').style.display = locked ? '' : 'none';
+    $('#feeBody').style.display = locked ? 'none' : '';
+    if(locked){ $('#feePwd').value = ''; $('#feePwdErr').textContent = ''; setTimeout(()=>{ try{ $('#feePwd').focus(); }catch(e){} }, 50); return; }
+    const unpaid = feeRecords.filter(r=>r.status!=='Paid'), paid = feeRecords.filter(r=>r.status==='Paid');
+    $('#feeStats').innerHTML =
+      `<div class="stat"><div class="stat-num">${feeRecords.length}</div><div class="stat-label">全部 Invoices</div></div>` +
+      `<div class="stat overdue"><div class="stat-num">HK$ ${feeMoney(unpaid.reduce((t,r)=>t+feeAmt(r.amount),0))}</div><div class="stat-label">未收 Unpaid（${unpaid.length} 張）</div></div>` +
+      `<div class="stat done"><div class="stat-num">HK$ ${feeMoney(paid.reduce((t,r)=>t+feeAmt(r.amount),0))}</div><div class="stat-label">已收 Paid（${paid.length} 張）</div></div>`;
+    $('#feePills').innerHTML = [['all','全部'],['Unpaid','未收'],['Paid','已收']].map(([k,l])=>`<button class="filter-pill ${feeFilter===k?'active':''}" data-f="${k}">${l}</button>`).join('');
+    $('#feePills').querySelectorAll('.filter-pill').forEach(b=>b.addEventListener('click', ()=>{ feeFilter = b.dataset.f; renderFeePage(); }));
+    const q = feeQuery.trim().toLowerCase();
+    const list = feeRecords.filter(r=> (feeFilter==='all' || (feeFilter==='Paid') === (r.status==='Paid')) && (!q || (r.company||'').toLowerCase().includes(q) || (r.invoiceNo||'').toLowerCase().includes(q)))
+      .sort((a,b)=> (a.status==='Paid') - (b.status==='Paid') || (b.createdAt||'').localeCompare(a.createdAt||''));
+    $('#feeCount').textContent = `${list.length} 筆`;
+    $('#feeTbody').innerHTML = list.length ? list.map(r=>`<tr data-id="${r.id}" style="cursor:pointer;">
+      <td class="mono" style="padding:10px 16px;">${escHtml(r.invoiceNo)}</td>
+      <td style="font-weight:600;">${escHtml(r.company)}</td>
+      <td class="mono">${feeMoney(feeAmt(r.amount))}</td>
+      <td><span class="status-chip ${r.status==='Paid'?'Completed':'Pending'}">${r.status==='Paid'?'已收 Paid':'未收 Unpaid'}</span></td>
+      <td class="mono">${r.paidDate?fmtDate(r.paidDate):'—'}</td>
+      <td>${r.method?`<span class="method-tag">${escHtml(r.method)}</span>`:'—'}</td>
+      <td style="color:var(--slate);max-width:220px;white-space:normal;">${escHtml(r.note||'')}</td>
+      <td>${r.status==='Paid'?'':`<button class="btn-secondary-outline fee-paid" data-id="${r.id}" style="padding:5px 10px;font-size:12px;">✓ 已收</button>`}</td></tr>`).join('')
+      : '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--slate);">暫時冇記錄</td></tr>';
+    $('#feeTbody').querySelectorAll('tr[data-id]').forEach(tr=>tr.addEventListener('click', e=>{ if(e.target.closest('.fee-paid')) return; openFeeModal(tr.dataset.id); }));
+    $('#feeTbody').querySelectorAll('.fee-paid').forEach(b=>b.addEventListener('click', ()=>openFeeModal(b.dataset.id, true)));
+    updateFeeBadge();
+  }
+  function updateFeeBadge(){
+    const el = $('#feeBadge'); if(!el) return;
+    // only reveal the count once unlocked, so the sidebar doesn't leak data
+    const n = feeUnlocked() ? feeRecords.filter(r=>r.status!=='Paid').length : 0;
+    el.style.display = n ? '' : 'none'; el.textContent = n;
+  }
+  function openFeeModal(id, markPaid){
+    feeEditingId = id || null;
+    const r = id ? feeRecords.find(x=>x.id===id) : null;
+    $('#feeModalTitle').textContent = r ? '編輯 Invoice' : '新增 Invoice';
+    $('#fee_no').value = r ? r.invoiceNo||'' : '';
+    $('#fee_company').value = r ? r.company||'' : '';
+    $('#fee_amount').value = r ? r.amount||'' : '';
+    $('#fee_status').value = r ? (r.status==='Paid'?'Paid':'Unpaid') : 'Unpaid';
+    $('#fee_paidDate').value = r ? r.paidDate||'' : '';
+    $('#fee_method').value = r ? r.method||'' : '';
+    $('#fee_note').value = r ? r.note||'' : '';
+    if(markPaid){ $('#fee_status').value = 'Paid'; if(!$('#fee_paidDate').value) $('#fee_paidDate').value = localToday(); }
+    $('#feeDelBtn').style.display = r ? '' : 'none';
+    $('#feeSuggest').style.display = 'none';
+    $('#feeOverlay').classList.add('open');
+  }
+  function closeFeeModal(){ $('#feeOverlay').classList.remove('open'); feeEditingId = null; }
+  async function saveFee(){
+    const data = { invoiceNo: $('#fee_no').value.trim(), company: $('#fee_company').value.trim(), amount: $('#fee_amount').value.trim(),
+      status: $('#fee_status').value, paidDate: $('#fee_paidDate').value, method: $('#fee_method').value, note: $('#fee_note').value.trim() };
+    if(!data.invoiceNo){ showToast('請輸入 Invoice No.'); return; }
+    if(!data.company){ showToast('請輸入公司名'); return; }
+    if(!data.amount || feeAmt(data.amount) <= 0){ showToast('請輸入有效銀碼'); return; }
+    if(data.status === 'Paid'){
+      if(!data.paidDate){ showToast('已收款請填付款日期'); return; }
+      if(!data.method){ showToast('已收款請揀付款方法'); return; }
+    } else { data.paidDate = ''; data.method = ''; }
+    const dup = feeRecords.find(x=>x.id!==feeEditingId && (x.invoiceNo||'').toLowerCase()===data.invoiceNo.toLowerCase());
+    if(dup && !confirm(`Invoice No. 「${data.invoiceNo}」已經存在（${dup.company}），仍然儲存？`)) return;
+    if(feeEditingId){
+      const i = feeRecords.findIndex(x=>x.id===feeEditingId);
+      if(i>-1){ logActivity('Edit Comsec Fee', `${data.company} (${data.invoiceNo})`, diffRec(feeRecords[i], data)); feeRecords[i] = {...feeRecords[i], ...data}; }
+    } else {
+      feeRecords.push({id: uid(), createdAt: new Date().toISOString(), ...data});
+      logActivity('Add Comsec Fee', `${data.company} (${data.invoiceNo})`, `HK$ ${data.amount}`);
+    }
+    closeFeeModal(); renderFeePage(); await saveData(); showToast('已儲存 Saved');
+  }
+  function tryFeeUnlock(){
+    if($('#feePwd').value === FEE_PWD){ try{ sessionStorage.setItem('comsec-fee-ok','1'); }catch(e){} renderFeePage(); }
+    else { $('#feePwdErr').textContent = '密碼錯誤 Wrong password'; $('#feePwd').value = ''; }
+  }
+  $('#feePwdBtn').addEventListener('click', tryFeeUnlock);
+  $('#feePwd').addEventListener('keydown', e=>{ if(e.key==='Enter') tryFeeUnlock(); });
+  $('#feeLockBtn').addEventListener('click', ()=>{ try{ sessionStorage.removeItem('comsec-fee-ok'); }catch(e){} renderFeePage(); });
+  function feeSuggest(){
+    const box = $('#feeSuggest'), q = $('#fee_company').value.trim().toLowerCase();
+    const pool = [...companies.map(c=>({n:c.companyEn, z:c.companyZh})), ...feeRecords.map(x=>({n:x.company}))].filter(x=>x.n);
+    const seen = new Set(), hits = [];
+    pool.forEach(x=>{ const k = x.n.toLowerCase(); if(seen.has(k)) return; if(!q || k.includes(q) || (x.z||'').toLowerCase().includes(q)){ seen.add(k); hits.push(x); } });
+    hits.sort((a,b)=>a.n.localeCompare(b.n));
+    if(!hits.length){ box.style.display = 'none'; return; }
+    box.innerHTML = hits.slice(0,50).map(x=>`<div class="fee-sg" data-n="${escHtml(x.n)}" style="padding:8px 10px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--hair);">${escHtml(x.n)}${x.z?` <span style="color:var(--slate)">${escHtml(x.z)}</span>`:''}</div>`).join('');
+    box.querySelectorAll('.fee-sg').forEach(d=>{ d.addEventListener('mouseenter',()=>d.style.background='var(--paper)'); d.addEventListener('mouseleave',()=>d.style.background=''); d.addEventListener('mousedown', e=>{ e.preventDefault(); $('#fee_company').value = d.dataset.n; box.style.display = 'none'; }); });
+    box.style.display = '';
+  }
+  $('#fee_company').addEventListener('input', feeSuggest);
+  $('#fee_company').addEventListener('focus', feeSuggest);
+  $('#fee_company').addEventListener('blur', ()=>{ $('#feeSuggest').style.display = 'none'; });
+  $('#feeSearch').addEventListener('input', e=>{ feeQuery = e.target.value; renderFeePage(); });
+  $('#feeAddBtn').addEventListener('click', ()=>openFeeModal());
+  $('#feeModalClose').addEventListener('click', closeFeeModal);
+  $('#feeCancelBtn').addEventListener('click', closeFeeModal);
+  $('#feeSaveBtn').addEventListener('click', saveFee);
+  $('#fee_status').addEventListener('change', ()=>{ if($('#fee_status').value==='Paid' && !$('#fee_paidDate').value) $('#fee_paidDate').value = localToday(); });
+  $('#feeDelBtn').addEventListener('click', async ()=>{
+    const r = feeRecords.find(x=>x.id===feeEditingId); if(!r) return;
+    if(!confirm(`確定刪除 Invoice 「${r.invoiceNo}」（${r.company}）？`)) return;
+    logActivity('Delete Comsec Fee', `${r.company} (${r.invoiceNo})`);
+    feeRecords = feeRecords.filter(x=>x.id!==r.id);
+    closeFeeModal(); renderFeePage(); await saveData(); showToast('已刪除');
   });
 
   (async function init(){ await loadData(); await loadLocalBackups(); await tryRestoreLinkedFile(); if(!cloudOn()){ try{ appSettings = JSON.parse(localStorage.getItem('comsec-settings')||'[]'); }catch(e){ appSettings = []; } } await cloudInit(); await tryRestoreBackupFolder(); showModeContent('annual'); setTimeout(maybeDailyPopup, 800); setTimeout(writePeriodicFolderBackup, 60000); })();
