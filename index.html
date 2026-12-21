@@ -270,6 +270,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
 .notes-search-wrap button{position:absolute;right:8px;background:none;border:none;cursor:pointer;color:var(--slate);font-size:13px;padding:2px 4px;}
 .notes-search-wrap button:hover{color:var(--chop);}
 .note-card.search-match .note-card-title{background:linear-gradient(transparent 60%, var(--amber-bg,#fdeecb) 60%);}
+.note-card.sel{border-color:var(--navy);box-shadow:0 0 0 2px var(--navy-bg);}
 .notes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;}
 .note-card mark{background:#fde68a;color:inherit;border-radius:2px;padding:0 1px;}
 .notes-no-match{color:var(--slate);font-size:13.5px;padding:30px 0;grid-column:1/-1;text-align:center;}
@@ -383,9 +384,57 @@ body.off-view-payment .off-filing-col { display: none !important; }
   body.printing-followup .page-view-head p { display: none !important; }
   body.printing-followup .followup-item { break-inside: avoid; border-bottom: 1px solid #ccc; }
 }
+@media print {
+  body.printing-notes * { visibility: hidden; }
+  body.printing-notes #notesView, body.printing-notes #notesView * { visibility: visible; }
+  body.printing-notes #notesView { position: absolute; left: 0; top: 0; width: 100%; padding: 10px; display: block !important; }
+  body.printing-notes .notes-toolbar, body.printing-notes #notesTypeBar, body.printing-notes .note-card-actions, body.printing-notes .note-chk-wrap { display: none !important; }
+  body.printing-notes .notes-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  body.printing-notes .note-card { break-inside: avoid; page-break-inside: avoid; min-height: 0; border: 1px solid #999; padding: 10px 12px; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.printing-notes .note-card-title { font-size: 12.5px; }
+  body.printing-notes .note-card-body { font-size: 11px; overflow: visible; }
+}
+@page { size: A4; margin: 10mm; }
 </style>
 </head>
 <body>
+
+<div id="authGate" style="position:fixed;inset:0;z-index:100000;background:var(--paper);display:flex;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;border:1px solid var(--hair);border-radius:14px;width:100%;max-width:380px;padding:30px;box-shadow:0 20px 60px rgba(0,0,0,.12);">
+    <div style="text-align:center;margin-bottom:16px;">
+      <div class="chop-mark" style="margin:0 auto 14px;">CS</div>
+      <h2 id="authTitle" style="font-family:var(--font-display);margin:0 0 6px;font-size:20px;">Company Secretary</h2>
+      <div id="authMsg" style="font-size:13px;color:var(--slate);">載入緊… Loading</div>
+    </div>
+    <form id="authForm" autocomplete="off" style="display:none;">
+      <label>用戶名 Username</label>
+      <input type="text" id="authName" autocomplete="username" style="margin-bottom:10px;">
+      <label>密碼 Password</label>
+      <input type="password" id="authPw" autocomplete="current-password" style="width:100%;padding:9px 10px;border:1px solid var(--hair-dark);border-radius:7px;font-size:13.5px;background:var(--paper);margin-bottom:10px;">
+      <div id="authPw2Wrap" style="display:none;">
+        <label>確認密碼 Confirm password</label>
+        <input type="password" id="authPw2" autocomplete="new-password" style="width:100%;padding:9px 10px;border:1px solid var(--hair-dark);border-radius:7px;font-size:13.5px;background:var(--paper);margin-bottom:10px;">
+      </div>
+      <button type="submit" class="btn-primary" id="authBtn" style="width:100%;margin-top:4px;">登入 Login</button>
+      <div id="authErr" style="color:var(--chop);font-size:12.5px;margin-top:10px;min-height:16px;text-align:center;"></div>
+    </form>
+    <div id="authRetry" style="display:none;text-align:center;"><button class="btn-secondary-outline" onclick="location.reload()" style="margin:0 auto;">重新載入 Reload</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="usersOverlay">
+  <div class="modal" style="max-width:600px;">
+    <h2><span>👤 用戶管理 Users</span><button type="button" id="usersClose">✕</button></h2>
+    <div id="usersList" style="margin-bottom:16px;"></div>
+    <div class="section-title" style="margin:0 0 10px;">新增用戶 Add user</div>
+    <div class="form-grid">
+      <div><label>用戶名</label><input type="text" id="nu_name" autocomplete="off"></div>
+      <div><label>密碼（至少 4 位）</label><input type="text" id="nu_pw" autocomplete="off"></div>
+      <div class="full"><label style="display:flex;gap:8px;align-items:center;cursor:pointer;"><input type="checkbox" id="nu_admin" style="width:auto;"> 管理員（可以管理用戶）</label></div>
+    </div>
+    <div class="modal-actions"><span></span><button type="button" class="btn-primary" id="nuAdd">＋ 新增 Add</button></div>
+  </div>
+</div>
 
 <div class="topbar">
   <div class="brand">
@@ -413,6 +462,8 @@ body.off-view-payment .off-filing-col { display: none !important; }
     <input type="file" id="importFileInput" accept="application/json" style="display:none;">
     <button class="btn-secondary-outline" id="btnUndo" disabled style="opacity:.45;cursor:not-allowed;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>復原 Undo</button>
     <button class="btn-secondary-outline" id="btnRedo" disabled style="opacity:.45;cursor:not-allowed;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 14 20 9l-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>重做 Redo</button>
+    <span id="authWho" style="align-self:center;font-size:13px;font-weight:600;color:var(--slate);"></span>
+    <button class="btn-secondary-outline" id="btnLogout" style="display:none;">登出 Logout</button>
     <button class="btn-new" id="btnNew"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> ＋ New Record</button>
   </div>
 </div>
@@ -467,6 +518,10 @@ body.off-view-payment .off-filing-col { display: none !important; }
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
       Activity Log
     </div>
+    <div class="sidebar-item" data-mode="trash">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+      Trash
+    </div>
     <div class="sidebar-item" data-mode="settings">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       Settings
@@ -493,10 +548,10 @@ body.off-view-payment .off-filing-col { display: none !important; }
         <table style="min-width:700px;">
           <thead>
             <tr>
-              <th style="width:160px; padding:14px 20px;">時間 Time</th>
-              <th style="width:150px;">用戶 User</th>
-              <th style="width:250px;">動作 Action</th>
-              <th>目標 Target / Company</th>
+              <th style="width:160px; padding:14px 20px;">Time</th>
+              <th style="width:150px;">User</th>
+              <th style="width:250px;">Action</th>
+              <th>Target / Company</th>
             </tr>
           </thead>
           <tbody id="logTbody"></tbody>
@@ -530,7 +585,6 @@ body.off-view-payment .off-filing-col { display: none !important; }
     <div id="clientsView" class="page-view" style="display:none;">
       <div class="page-view-head">
         <h2>👥 Client Info</h2>
-        <p>用途：公司基本資料名冊（Mini Database），可以喺呢度直接新增/編輯，唔使開Annual/Dereg記錄先至有資料。</p>
       </div>
       <div style="display:flex; gap:10px; align-items:center; margin-bottom:14px; flex-wrap:wrap;">
         <div class="notes-search-wrap" style="max-width:320px;">
@@ -611,7 +665,6 @@ body.off-view-payment .off-filing-col { display: none !important; }
     <div id="brView" class="page-view" style="display:none;">
       <div class="page-view-head">
         <h2>💳 BR Fee 商業登記費</h2>
-        <p>追蹤 RO 係我哋嘅 HK 公司，BR fee 繳咗未。到期日喺 Client Info 手動填；RO 名單同開始月份喺 Settings 設定。</p>
       </div>
       <div id="brStats" class="stats" style="margin-bottom:12px;"></div>
       <div id="brNotice" style="margin-bottom:12px;"></div>
@@ -633,11 +686,31 @@ body.off-view-payment .off-filing-col { display: none !important; }
       </div>
     </div>
 
+    <!-- Trash View -->
+    <div id="trashView" class="page-view" style="display:none;">
+      <div class="page-view-head">
+        <h2>🗑 Trash</h2>
+        <p>刪除咕嘅記錄、公司、Notes、模板會保留 30 日，期內可以還原。超過 30 日自動永久刪除。</p>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
+        <input type="text" id="trashSearch" placeholder="搜尋名稱 / 類型 / 刪除者 …" style="padding:7px 12px;border:1px solid var(--hair-dark);border-radius:8px;min-width:240px;">
+        <span id="trashCount" style="font-size:12px;color:var(--slate);"></span>
+        <span style="flex:1"></span>
+        <button class="btn-secondary-outline" id="trashEmpty" style="display:none;">清空回收站 Empty</button>
+      </div>
+      <div id="trashNote" style="font-size:12.5px;color:var(--slate);margin-bottom:8px;"></div>
+      <div class="table-wrap" style="padding:0;background:var(--card);border-radius:10px;border:1px solid var(--hair);">
+        <table style="min-width:800px;">
+          <thead><tr><th style="padding:12px 16px;">類型 Type</th><th>名稱 Name</th><th>刪除時間</th><th>刪除者</th><th>還剩</th><th></th></tr></thead>
+          <tbody id="trashTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Comsec Fee View (password protected) -->
     <div id="feeView" class="page-view" style="display:none;">
       <div class="page-view-head">
         <h2>💰 Comsec Fee 秘書費收款</h2>
-        <p>追蹤公司秘書費（Invoice）收咗未。Invoice No. 同公司名自己輸入；收款後唔會自動帶落下一年。</p>
       </div>
       <div id="feeLock" style="display:none;max-width:360px;margin:40px auto;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:28px;text-align:center;">
         <div style="font-size:34px;">🔒</div>
@@ -690,6 +763,11 @@ body.off-view-payment .off-filing-col { display: none !important; }
         <p>比較少用、或者一次性嘅工具，收埋喺呢度，唔阻住日常用嘅畫面。</p>
       </div>
       <div class="settings-tool-grid">
+        <div class="settings-tool-card" id="usersCard" style="display:none;">
+          <div class="settings-tool-title">👤 用戶同密碼 Users</div>
+          <p>設定邊個可以登入呢個 APP（用戶名＋密碼）。可以新增、重設密碼、刪除用戶。只有管理員見到。</p>
+          <button class="btn-secondary-outline" id="btnUsers">管理 Manage</button>
+        </div>
         <div class="settings-tool-card">
           <div class="settings-tool-title">💳 BR Fee：我哋嘅 RO</div>
           <p>揀邊啲 RO 係我哋，呢啲公司嘅 BR fee 由我哋繳，會出現喺 BR Fee 頁。</p>
@@ -762,7 +840,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
           <div id="msgList"></div>
         </div>
         <div class="msg-detail-col" id="msgDetailCol">
-          <div class="msg-empty">揀左邊嘅模板嚟睇 / 編輯，或者新增一個。<br>Select a template on the left, or create a new one.</div>
+          <div class="msg-empty">Select a template on the left, or create a new one.</div>
         </div>
       </div>
     </div>
@@ -775,6 +853,9 @@ body.off-view-payment .off-filing-col { display: none !important; }
       </div>
       <div class="notes-toolbar">
         <button class="btn-new" id="btnNewNote">＋ New Note</button>
+        <button class="btn-secondary-outline" id="btnNotesSelAll">☑ 全選而家顯示嘅</button>
+        <button class="btn-secondary-outline" id="btnNotesClearSel" style="display:none;">✕ 取消選擇</button>
+        <button class="btn-secondary-outline" id="btnPrintNotes">🖨️ Print</button>
         <div class="notes-search-wrap">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
           <input type="text" id="notesSearchInput" placeholder="搜尋公司名 / 內容 Search company or content...">
@@ -832,15 +913,16 @@ body.off-view-payment .off-filing-col { display: none !important; }
     <div class="off-view-tabs" id="offViewTabs" style="padding:0;"></div>
   </div>
   <div class="filter-group">
-    <div class="filter-group-label">按申報年份 Filing Year</div>
+    <div class="filter-group-label">Filing Year</div>
     <div class="filter-pills" id="yearTabs"></div>
   </div>
   <div class="filter-group">
-    <div class="filter-group-label">按月份 Month</div>
+    <div class="filter-group-label">Month</div>
     <div class="filter-pills" id="monthTabs"></div>
+    <div id="annualMonthSummary" style="margin-top:8px;font-size:12.5px;color:var(--slate);line-height:1.7;"></div>
   </div>
   <div class="filter-group" style="margin-left:auto;">
-    <div class="filter-group-label">匯出而家揀緊嘅 Export current view</div>
+    <div class="filter-group-label">Export current view</div>
     <div class="filter-pills">
       <button class="btn-secondary-outline" id="btnExportFilteredExcel" style="padding:7px 14px;font-size:12.5px;">📊 Excel</button>
       <button class="btn-secondary-outline" id="btnExportFilteredPdf" style="padding:7px 14px;font-size:12.5px;">📄 PDF</button>
@@ -850,7 +932,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
 
 <div class="filter-tabs-wrap" id="deregFilterWrap" style="display:none;">
   <div class="filter-group" style="margin-left:auto;">
-    <div class="filter-group-label">匯出而家揀緊嘅 Export current view</div>
+    <div class="filter-group-label">Export current view</div>
     <div class="filter-pills">
       <button class="btn-secondary-outline" id="btnExportDeregExcel" style="padding:7px 14px;font-size:12.5px;">📊 Excel</button>
       <button class="btn-secondary-outline" id="btnExportDeregPdf" style="padding:7px 14px;font-size:12.5px;">📄 PDF</button>
@@ -860,7 +942,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
 
 <div class="filter-tabs-wrap" id="otherFilterWrap" style="display:none;">
   <div class="filter-group" style="margin-left:auto;">
-    <div class="filter-group-label">匯出而家揀緊嘅 Export current view</div>
+    <div class="filter-group-label">Export current view</div>
     <div class="filter-pills">
       <button class="btn-secondary-outline" id="btnExportOtherExcel" style="padding:7px 14px;font-size:12.5px;">📊 Excel</button>
       <button class="btn-secondary-outline" id="btnExportOtherPdf" style="padding:7px 14px;font-size:12.5px;">📄 PDF</button>
@@ -882,7 +964,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
         <th data-sort="code">Ref</th>
         <th data-sort="companyEn">Company / 中文名稱 </th>
         <th data-sort="brNumber">BR. NO.</th>
-        <th data-sort="annualMonth" id="thAnnualDate" class="hk-col">Annual Date 週年日</th>
+        <th data-sort="annualMonth" id="thAnnualDate" class="hk-col">Annual Date</th>
         <th data-sort="deadline" id="thDeadline" class="hk-col">Deadline</th>
         <th class="offshore-col off-filing-col">ES Filing</th>
         <th class="offshore-col off-filing-col offshore-done-col">ES 完成日</th>
@@ -1392,6 +1474,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
   <div class="modal" style="max-width:520px;">
     <h2><span id="noteModalTitle">📝 New Note</span><button id="closeNote">✕</button></h2>
     <label class="msg-field-label">🔗 連結公司或 Group Link to company / group (optional)</label>
+    <input type="text" id="noteCompanySearch" autocomplete="off" placeholder="🔍 打字搜尋公司 / Group… Type to search" style="width:100%;padding:9px 12px;border:1px solid var(--hair-dark);border-radius:7px;margin-bottom:6px;font-size:13.5px;">
     <select id="noteCompanyPick"><option value="">— 唔連結 No link —</option></select>
     <label class="msg-field-label">標題 Title</label>
     <input type="text" id="noteTitleInput" class="msg-name-input" placeholder="e.g. PEAK LINK">
@@ -1459,6 +1542,8 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   let deregRecords = [];
   let otherRecords = [];
   let feeRecords = []; // Comsec fee tracker (password protected view)
+  let appUsers = [];   // login accounts {id,name,salt,hash,admin} - synced via cloud, never exported
+  let trashItems = [], trashBase = null; // recycle bin: deleted items kept 30 days
   let appSettings = [];
   let companies = [];
   let notes = [];
@@ -1467,7 +1552,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   let activityLogs = []; // NEW: Activity Log state
 
   // --- Identity for Activity Log ---
-  let currentUser = window.localStorage.getItem('comsec-user');
+  let currentUser = 'pending-login'; // set by login gate (see AUTH section)
   if (!currentUser) {
     currentUser = prompt('請輸入你的名稱（用於 Activity Log 記錄）：\nPlease enter your name for Activity Log:') || 'Unknown User';
     window.localStorage.setItem('comsec-user', currentUser);
@@ -1520,8 +1605,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const tbody = $('#logTbody');
     const q = logSearchQuery.trim().toLowerCase();
     const dl = $('#logCompanyList');
-    if(dl){ const ents = [...new Set(activityLogs.map(l=>l.entity).filter(e=>e && e.length<80))].sort().slice(0,600); dl.innerHTML = ents.map(e=>`<option value="${escHtml(e)}"></option>`).join(''); }
-    let list = activityLogs;
+    const logSrc = activityLogs.map(l => /Comsec Fee/i.test(l.desc||'') ? {...l, entity:'🔒 (hidden)', detail:''} : l); // never show fee details in the log
+    if(dl){ const ents = [...new Set(logSrc.map(l=>l.entity).filter(e=>e && e.length<80))].sort().slice(0,600); dl.innerHTML = ents.map(e=>`<option value="${escHtml(e)}"></option>`).join(''); }
+    let list = logSrc;
     const cq = (logCompanyFilter||'').trim().toLowerCase();
     if(cq) list = list.filter(l => (l.entity||'').toLowerCase().includes(cq));
     if(q){
@@ -2493,15 +2579,15 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     return {url:(u||'').trim().replace(/\/+$/,'').replace(/\/rest\/v1$/,'').replace(/\/+$/,''), key:(k||'').trim()};
   }
   function cloudOn(){ const c = cloudCfg(); return !!(c.url && c.key); }
-  const CLOUD_COLS = ['records','deregRecords','otherRecords','feeRecords','companies','notes','messageTemplates','activityLogs','settings'];
+  const CLOUD_COLS = ['records','deregRecords','otherRecords','feeRecords','appUsers','trash','companies','notes','messageTemplates','activityLogs','settings'];
   let cloudSnap = {};          // 'collection|id' -> JSON string as last synced with cloud
   let cloudBusy = false, cloudDirty = false, cloudReady = false, cloudLastOk = '';
   function cloudSetStatus(t, bad){ const el = document.getElementById('cloudStatus'); if(el){ el.textContent = t; el.style.color = bad ? '#b3261e' : ''; } }
-  function cloudGetState(){ return {records, deregRecords, otherRecords, feeRecords, companies, notes, messageTemplates, activityLogs, settings: appSettings}; }
+  function cloudGetState(){ return {records, deregRecords, otherRecords, feeRecords, appUsers, trash: trashItems, companies, notes, messageTemplates, activityLogs, settings: appSettings}; }
   function cloudSetState(st){
     records = (st.records||[]).map(migrateComplianceItems);
     appSettings = st.settings||[]; try{ localStorage.setItem('comsec-settings', JSON.stringify(appSettings)); }catch(e){}
-    deregRecords = st.deregRecords||[]; otherRecords = st.otherRecords||[]; feeRecords = st.feeRecords||[];
+    deregRecords = st.deregRecords||[]; otherRecords = st.otherRecords||[]; feeRecords = st.feeRecords||[]; appUsers = st.appUsers||[]; trashItems = st.trash||[]; trashRebase();
     companies = st.companies||[]; notes = st.notes||[]; messageTemplates = st.messageTemplates||[];
     activityLogs = (st.activityLogs||[]).sort((a,b)=> (b.time||'').localeCompare(a.time||'')).slice(0,1000);
   }
@@ -2635,6 +2721,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   async function saveData(){
+    trashSync();
     await maybeTakeDailyBackup();
     await maybeWriteFolderBackup();
     await storageSet(RECORDS_KEY, JSON.stringify({records, deregRecords, otherRecords, feeRecords, activityLogs}), true);
@@ -2642,6 +2729,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     await cloudPush();
   }
   async function saveCompanies(){
+    trashSync();
     await storageSet(COMPANIES_KEY, JSON.stringify(companies), true);
     await writeToLinkedFile();
     await cloudPush();
@@ -2738,7 +2826,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
 
   // --- SIDEBAR / TOP-LEVEL PAGES ---
   let currentPage = 'annual'; 
-  const ALL_PAGE_IDS = ['feeView','modeContent','messagesView','notesView','logView','clientsView','calendarView','followupView','healthView','brView','settingsView'];
+  const ALL_PAGE_IDS = ['trashView','feeView','modeContent','messagesView','notesView','logView','clientsView','calendarView','followupView','healthView','brView','settingsView'];
   function showPage(pageId){
     ALL_PAGE_IDS.forEach(id => { $('#'+id).style.display = (id===pageId) ? '' : 'none'; });
   }
@@ -2986,6 +3074,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       else if(mode === 'followup') showFollowupPage();
       else if(mode === 'brfee') showBrPage();
       else if(mode === 'comsecfee') showFeePage();
+      else if(mode === 'trash') showTrashPage();
       else if(mode === 'settings') showSettingsPage();
       else showModeContent(mode);
     });
@@ -3001,6 +3090,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     else if(currentPage === 'followup') renderFollowupPage();
     else if(currentPage === 'brfee') renderBrPage();
     else if(currentPage === 'comsecfee') renderFeePage();
+    else if(currentPage === 'trash') renderTrashPage();
     else renderAppView();
   }
 
@@ -3702,18 +3792,34 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
 
   // --- MESSAGES ---
   async function saveMessages(){
+    trashSync();
     await storageSet(MESSAGES_KEY, JSON.stringify(messageTemplates), true);
     await writeToLinkedFile();
     await cloudPush();
   }
+  function sortTemplates(){ messageTemplates.sort((a,b)=> (a.order ?? 1e9) - (b.order ?? 1e9) || String(a.name||'').localeCompare(String(b.name||''), 'en', {sensitivity:'base', numeric:true})); }
   function renderMessages(){
     const listEl = $('#msgList');
-    listEl.innerHTML = messageTemplates.length ? messageTemplates.map(t=>`
+    sortTemplates();
+    listEl.innerHTML = messageTemplates.length ? messageTemplates.map((t,i)=>`
       <div class="msg-item ${t.id===activeMessageId?'active':''}" data-id="${t.id}">
-        <span>${escHtml(t.name)}</span>
+        <span style="flex:1">${escHtml(t.name)}</span>
+        <button class="msg-del msg-mv" data-id="${t.id}" data-d="-1" title="上移 Move up" ${i===0?'disabled style="visibility:hidden"':''}>▲</button>
+        <button class="msg-del msg-mv" data-id="${t.id}" data-d="1" title="下移 Move down" ${i===messageTemplates.length-1?'disabled style="visibility:hidden"':''}>▼</button>
         <button class="msg-del" data-id="${t.id}" title="Delete">🗑</button>
       </div>`).join('') : '<div class="msg-empty" style="padding:20px 4px;text-align:left;">未有模板 No templates yet</div>';
 
+    listEl.querySelectorAll('.msg-mv').forEach(btn=>{
+      btn.addEventListener('click', async e=>{
+        e.stopPropagation();
+        const i = messageTemplates.findIndex(m=>m.id===btn.dataset.id), j = i + (+btn.dataset.d);
+        if(i<0 || j<0 || j>=messageTemplates.length) return;
+        [messageTemplates[i], messageTemplates[j]] = [messageTemplates[j], messageTemplates[i]];
+        messageTemplates.forEach((m,k)=>{ m.order = k; });
+        await saveMessages();
+        renderMessages();
+      });
+    });
     listEl.querySelectorAll('.msg-item').forEach(el=>{
       el.addEventListener('click', e=>{
         if(e.target.closest('.msg-del')) return;
@@ -3721,7 +3827,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         renderMessages();
       });
     });
-    listEl.querySelectorAll('.msg-del').forEach(btn=>{
+    listEl.querySelectorAll('.msg-del:not(.msg-mv)').forEach(btn=>{
       btn.addEventListener('click', async e=>{
         e.stopPropagation();
         const t = messageTemplates.find(m=>m.id===btn.dataset.id);
@@ -3740,7 +3846,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const detail = $('#msgDetailCol');
     const active = messageTemplates.find(t=>t.id===activeMessageId);
     if(!active){
-      detail.innerHTML = '<div class="msg-empty">揀左邊嘅模板嚟睇 / 編輯，或者新增一個。<br>Select a template on the left, or create a new one.</div>';
+      detail.innerHTML = '<div class="msg-empty">Select a template on the left, or create a new one.</div>';
       return;
     }
     detail.innerHTML = `
@@ -3784,7 +3890,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
   $('#btnNewMessage').addEventListener('click', async ()=>{
     pushUndo();
-    const t = {id:uid(), name:'New Template', body:'您好，關於 {Company}，截止日期係 {Deadline}，麻煩盡快回覆，多謝！'};
+    const t = {id:uid(), order: messageTemplates.length, name:'New Template', body:'您好，關於 {Company}，截止日期係 {Deadline}，麻煩盡快回覆，多謝！'};
     logActivity('New Message Template', t.name);
     messageTemplates.push(t);
     activeMessageId = t.id;
@@ -3798,6 +3904,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   let notesTypeFilter = 'all';
   let notesCompanyFilter = null; 
   async function saveNotes(){
+    trashSync();
     await storageSet(NOTES_KEY, JSON.stringify(notes), true);
     await writeToLinkedFile();
     await cloudPush();
@@ -3999,6 +4106,17 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   $('#calPrint').addEventListener('click', openCalPrintDialog);
   $('#healthSearch').addEventListener('input', renderHealthPage);
   $('#btnHealthRefresh').addEventListener('click', renderHealthPage);
+  $('#btnNotesSelAll').addEventListener('click', ()=>{ notesShownIds.forEach(id=>notesSel.add(id)); renderNotes(); });
+  $('#btnNotesClearSel').addEventListener('click', ()=>{ notesSel.clear(); renderNotes(); });
+  $('#btnPrintNotes').addEventListener('click', ()=>{
+    if(notesSel.size){ notesPrintSel = true; renderNotes(); }
+    else if(!confirm('未揀任何 Note，要列印而家顯示緊嘅全部嗎？\n如要揀特定嘅，請先喺卡片左上角嘅格。')) return;
+    logActivity('Print Notes', notesSel.size ? `${notesSel.size} selected` : (notesSearchQuery ? `Search: ${notesSearchQuery}` : ''));
+    document.body.classList.add('printing-notes');
+    window.print();
+    document.body.classList.remove('printing-notes');
+    if(notesPrintSel){ notesPrintSel = false; renderNotes(); }
+  });
   $('#btnPrintFollowup').addEventListener('click', ()=>{
     logActivity('Print Followup', `Range: ${followupRange===0?'today':'7 days'}`);
     document.body.classList.add('printing-followup');
@@ -4268,6 +4386,8 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     $('#clientsSearchInput').focus();
   });
 
+  let notesSel = new Set(), notesShownIds = [], notesPrintSel = false;
+  function updateNotesPrintBtn(){ const b = $('#btnPrintNotes'); if(!b) return; notesSel = new Set([...notesSel].filter(id=>notes.some(n=>n.id===id))); b.textContent = notesSel.size ? `🖨️ Print 已選 (${notesSel.size})` : '🖨️ Print'; const c = $('#btnNotesClearSel'); if(c) c.style.display = notesSel.size ? '' : 'none'; }
   function renderNotes(){
     const grid = $('#notesGrid');
     const q = notesSearchQuery.trim().toLowerCase();
@@ -4304,13 +4424,17 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         return co && ((co.companyEn||'').toLowerCase().includes(q) || (co.companyZh||'').toLowerCase().includes(q));
       });
     }
+    if(notesPrintSel){ sorted = notes.filter(n=>notesSel.has(n.id)).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||'')); }
     if(!sorted.length){ grid.innerHTML = `<div class="notes-no-match">搵唔到符合嘅Notes。</div>`; return; }
+    notesShownIds = sorted.map(n=>n.id);
+    updateNotesPrintBtn();
     grid.innerHTML = sorted.map(n=>{
       const co = n.companyId ? companies.find(c=>c.id===n.companyId) : null;
       return `
-      <div class="note-card" data-id="${n.id}">
+      <div class="note-card ${notesSel.has(n.id)?'sel':''}" data-id="${n.id}">
         <div class="note-card-head">
-          <div class="note-card-title">${highlightMatch(n.title||'(無標題 Untitled)', notesSearchQuery)}</div>
+          <label class="note-chk-wrap" title="揀嚟列印 Select to print" style="margin:0;display:flex;"><input type="checkbox" class="note-chk" data-id="${n.id}" ${notesSel.has(n.id)?'checked':''} style="width:16px;height:16px;margin:2px 8px 0 0;cursor:pointer;"></label>
+          <div class="note-card-title" style="flex:1">${highlightMatch(n.title||'(無標題 Untitled)', notesSearchQuery)}</div>
           <div class="note-card-actions">
             <button class="note-edit" data-id="${n.id}" title="Edit">✎</button>
             <button class="note-del" data-id="${n.id}" title="Delete">🗑</button>
@@ -4321,6 +4445,11 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         <div class="note-card-time">${fmtNoteTime(n.updatedAt)}</div>
       </div>`;
     }).join('');
+    grid.querySelectorAll('.note-chk').forEach(cb=>cb.addEventListener('change', ()=>{
+      if(cb.checked) notesSel.add(cb.dataset.id); else notesSel.delete(cb.dataset.id);
+      cb.closest('.note-card').classList.toggle('sel', cb.checked);
+      updateNotesPrintBtn();
+    }));
     grid.querySelectorAll('.note-edit').forEach(btn=> btn.addEventListener('click', e=>{ e.stopPropagation(); openNoteModal(btn.dataset.id); }));
     grid.querySelectorAll('.note-del').forEach(btn=> btn.addEventListener('click', async e=>{
       e.stopPropagation();
@@ -4336,8 +4465,10 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     }));
   }
   function populateNoteCompanyPick(){
-    const sorted = [...companies].sort((a,b)=>a.companyEn.localeCompare(b.companyEn));
-    const groups = [...new Set(companies.map(c=>(c.group||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    const q = ($('#noteCompanySearch') ? $('#noteCompanySearch').value : '').trim().toLowerCase();
+    const hit = s => !q || String(s||'').toLowerCase().includes(q);
+    const sorted = [...companies].sort((a,b)=>a.companyEn.localeCompare(b.companyEn)).filter(c=>hit(c.companyEn)||hit(c.companyZh)||hit(c.group)||hit(c.brNumber));
+    const groups = [...new Set(companies.map(c=>(c.group||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).filter(hit);
     $('#noteCompanyPick').innerHTML = '<option value="">— 唔連結 No link —</option>' +
       (groups.length ? '<optgroup label="🏷 Group">' + groups.map(g=>`<option value="g:${escHtml(g)}">🏷 ${escHtml(g)}（${companies.filter(c=>(c.group||'').trim()===g).length} 間）</option>`).join('') + '</optgroup>' : '') +
       '<optgroup label="🏢 公司 Company">' + sorted.map(c=>`<option value="${c.id}">${escHtml(c.companyEn)} (${c.jurisdiction||'HK'})</option>`).join('') + '</optgroup>';
@@ -4377,6 +4508,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     editingNoteId = id || null;
     const n = id ? notes.find(x=>x.id===id) : null;
     $('#noteModalTitle').textContent = n ? '📝 Edit Note' : '📝 New Note';
+    if($('#noteCompanySearch')){ $('#noteCompanySearch').value = ''; $('#noteCompanyPick').size = 1; }
     populateNoteCompanyPick();
     $('#noteCompanyPick').value = n?.group ? 'g:'+n.group : (n?.companyId || '');
     $('#noteTitleInput').value = n?.title || '';
@@ -4472,6 +4604,15 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   });
   $('#cancelNote').addEventListener('click', closeNoteModal);
   // click-outside-to-close removed - must use X / Cancel button
+  $('#noteCompanySearch').addEventListener('input', ()=>{
+    const sel = $('#noteCompanyPick'), prev = sel.value;
+    populateNoteCompanyPick();
+    if(prev && [...sel.options].some(o=>o.value===prev)) sel.value = prev;
+    const q = $('#noteCompanySearch').value.trim();
+    sel.size = q ? Math.min(8, Math.max(2, sel.options.length)) : 1;
+    if(q && sel.options.length === 2) sel.selectedIndex = 1; // only one match -> pre-select it
+  });
+  $('#noteCompanyPick').addEventListener('change', ()=>{ $('#noteCompanyPick').size = 1; });
   $('#noteCompanyPick').addEventListener('change', ()=>{
     if(!$('#noteTitleInput').value.trim()){
       const v = $('#noteCompanyPick').value;
@@ -5138,7 +5279,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     });
   }
 
-  function getFilteredAnnualList(){
+  function getFilteredAnnualList(ignoreMonth){
     const q = $('#searchInput').value.trim().toLowerCase();
     const fSec = $('#filterSecretary').value, fRo = $('#filterRO').value, fCr = $('#filterCR').value, fGroup = $('#filterGroup').value;
 
@@ -5151,7 +5292,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       if(fGroup && r.group !== fGroup) return false;
       if(fCr === 'sent' && !r.cr) return false;
       if(fCr === 'not' && r.cr) return false;
-      if(activeMonth){ const ad = annualDateOf(r); if(!ad || ad.slice(5,7) !== activeMonth) return false; }
+      if(activeMonth && !ignoreMonth){ const ad = annualDateOf(r); if(!ad || ad.slice(5,7) !== activeMonth) return false; }
       if(activeStat === 'pending' && isCompletedOverall(r)) return false;
       if(activeStat === 'done' && !isCompletedOverall(r)) return false;
       if(activeStat === 'overdue' && !(!isCompletedOverall(r) && daysUntil(primaryDeadline(r).date) < 0)) return false;
@@ -5165,6 +5306,25 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       if(av < bv) return -1*sortDir; if(av > bv) return 1*sortDir; return 0;
     });
     return list;
+  }
+
+  function renderAnnualMonthSummary(){
+    const el = $('#annualMonthSummary'); if(!el) return;
+    if(!activeMonth){ el.innerHTML = ''; return; }
+    const all = getFilteredAnnualList(true);
+    const byM = {}; let noDate = 0;
+    all.forEach(r=>{ const ad = annualDateOf(r); const m = ad ? ad.slice(5,7) : ''; if(!m){ noDate++; return; } (byM[m] = byM[m] || {n:0, d:0}); byM[m].n++; if(isCompletedOverall(r)) byM[m].d++; });
+    const yearTxt = activeYear ? activeYear + ' 年' : '全部年份';
+    let head;
+    if(activeMonth){
+      const s = byM[activeMonth] || {n:0, d:0};
+      head = `📋 ${yearTxt} ${monthName(activeMonth)}：共 <b style="color:var(--ink);font-size:14px;">${s.n}</b> 間公司要處理（已完成 ${s.d}，未完成 ${s.n - s.d}）`;
+    } else {
+      head = `📋 ${yearTxt}：共 <b style="color:var(--ink);font-size:14px;">${all.length}</b> 間公司（已完成 ${all.filter(isCompletedOverall).length}）`;
+    }
+    const months = Object.keys(byM).sort();
+    const chips = months.map(m=>`<span class="sum-m" data-m="${m}" style="cursor:pointer;display:inline-block;margin:2px 10px 2px 0;${m===activeMonth?'font-weight:700;color:var(--ink);':''}">${monthName(m)} <b>${byM[m].n}</b></span>`).join('');
+    el.innerHTML = head;
   }
 
   function renderAnnual(){
@@ -5185,6 +5345,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     renderAnnualTabs();
     populateAnnualFilters();
     renderAnnualStats();
+    renderAnnualMonthSummary();
 
     let list = getFilteredAnnualList();
 
@@ -6571,10 +6732,10 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if(dup && !confirm(`Invoice No. 「${data.invoiceNo}」已經存在（${dup.company}），仍然儲存？`)) return;
     if(feeEditingId){
       const i = feeRecords.findIndex(x=>x.id===feeEditingId);
-      if(i>-1){ logActivity('Edit Comsec Fee', `${data.company} (${data.invoiceNo})`, diffRec(feeRecords[i], data)); feeRecords[i] = {...feeRecords[i], ...data}; }
+      if(i>-1){ logActivity('Edit Comsec Fee', '🔒 (hidden)'); feeRecords[i] = {...feeRecords[i], ...data}; }
     } else {
       feeRecords.push({id: uid(), createdAt: new Date().toISOString(), ...data});
-      logActivity('Add Comsec Fee', `${data.company} (${data.invoiceNo})`, `HK$ ${data.amount}`);
+      logActivity('Add Comsec Fee', '🔒 (hidden)');
     }
     closeFeeModal(); renderFeePage(); await saveData(); showToast('已儲存 Saved');
   }
@@ -6608,12 +6769,171 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   $('#feeDelBtn').addEventListener('click', async ()=>{
     const r = feeRecords.find(x=>x.id===feeEditingId); if(!r) return;
     if(!confirm(`確定刪除 Invoice 「${r.invoiceNo}」（${r.company}）？`)) return;
-    logActivity('Delete Comsec Fee', `${r.company} (${r.invoiceNo})`);
+    logActivity('Delete Comsec Fee', '🔒 (hidden)');
     feeRecords = feeRecords.filter(x=>x.id!==r.id);
     closeFeeModal(); renderFeePage(); await saveData(); showToast('已刪除');
   });
 
-  (async function init(){ await loadData(); await loadLocalBackups(); await tryRestoreLinkedFile(); if(!cloudOn()){ try{ appSettings = JSON.parse(localStorage.getItem('comsec-settings')||'[]'); }catch(e){ appSettings = []; } } await cloudInit(); await tryRestoreBackupFolder(); showModeContent('annual'); setTimeout(maybeDailyPopup, 800); setTimeout(writePeriodicFolderBackup, 60000); })();
+  // ===== AUTH (login gate: username + password, admin manages users in Settings) =====
+  // NOTE: front-end gate only. It keeps casual viewers out; it is not server-side security.
+  const authEl = document.getElementById('authGate');
+  let authMode = 'login', authAdmin = false, authResolve = null;
+  const hexOf = buf => [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  async function hashPw(pw, salt){
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+    return hexOf(await crypto.subtle.deriveBits({name:'PBKDF2', salt:new TextEncoder().encode(salt), iterations:100000, hash:'SHA-256'}, key, 256));
+  }
+  const newSalt = () => hexOf(crypto.getRandomValues(new Uint8Array(16)));
+  async function makeUser(name, pw, admin){ const salt = newSalt(); return {id:uid(), name, salt, hash: await hashPw(pw, salt), admin: !!admin}; }
+  async function saveUsers(){ try{ localStorage.setItem('comsec-users', JSON.stringify(appUsers)); }catch(e){} await cloudPush(); }
+  function authSetMsg(t){ $('#authMsg').textContent = t; }
+  function authShowForm(mode){
+    authMode = mode;
+    $('#authForm').style.display = '';
+    $('#authPw2Wrap').style.display = mode==='setup' ? '' : 'none';
+    $('#authBtn').textContent = mode==='setup' ? '建立管理員 Create admin' : '登入 Login';
+    $('#authPw').autocomplete = mode==='setup' ? 'new-password' : 'current-password';
+    authSetMsg(mode==='setup' ? '首次使用：請設定管理員用戶名同密碼' : '請登入 Please log in');
+    setTimeout(()=>{ try{ $('#authName').focus(); }catch(e){} }, 50);
+  }
+  function authEnter(u){
+    currentUser = u.name; authAdmin = !!u.admin;
+    try{ sessionStorage.setItem('comsec-auth', JSON.stringify({id:u.id, hash:u.hash})); }catch(e){}
+    authEl.style.display = 'none';
+    $('#authWho').textContent = '👤 ' + u.name + (u.admin ? '（管理員）' : '');
+    $('#btnLogout').style.display = '';
+    $('#usersCard').style.display = authAdmin ? '' : 'none';
+    if(authResolve){ const r = authResolve; authResolve = null; r(); }
+  }
+  function authLogout(){ try{ sessionStorage.removeItem('comsec-auth'); sessionStorage.removeItem('comsec-fee-ok'); }catch(e){} location.reload(); }
+  async function authStart(){
+    if(!(window.crypto && crypto.subtle)){ authSetMsg('呢個瀏覽器唔支援加密功能，請用 https 網址開啟'); $('#authRetry').style.display = ''; return new Promise(()=>{}); }
+    if(cloudOn() && !cloudReady){ authSetMsg('連唔到雲端，未能驗證用戶。請檢查網絡後重新載入。'); $('#authRetry').style.display = ''; return new Promise(()=>{}); }
+    if(!cloudOn()){ try{ appUsers = JSON.parse(localStorage.getItem('comsec-users')||'[]'); }catch(e){ appUsers = []; } }
+    return new Promise(resolve=>{
+      authResolve = resolve;
+      let tok = null; try{ tok = JSON.parse(sessionStorage.getItem('comsec-auth')||'null'); }catch(e){}
+      const su = tok && appUsers.find(x=>x.id===tok.id && x.hash===tok.hash);
+      if(su){ authEnter(su); return; }
+      authShowForm(appUsers.length ? 'login' : 'setup');
+    });
+  }
+  $('#authForm').addEventListener('submit', async e=>{
+    e.preventDefault();
+    const name = $('#authName').value.trim(), pw = $('#authPw').value, err = $('#authErr'); err.textContent = '';
+    if(!name || !pw){ err.textContent = '請輸入用戶名同密碼'; return; }
+    if(authMode === 'setup'){
+      if(pw.length < 4){ err.textContent = '密碼至少 4 位'; return; }
+      if(pw !== $('#authPw2').value){ err.textContent = '兩次密碼唔一致'; return; }
+      if(appUsers.length){ err.textContent = '已經有用戶，請重新載入'; return; }
+      const u = await makeUser(name, pw, true); appUsers.push(u); await saveUsers(); logActivity('Create Admin', name); await saveData(); authEnter(u);
+      return;
+    }
+    const u = appUsers.find(x=>x.name.toLowerCase() === name.toLowerCase());
+    if(!u || (await hashPw(pw, u.salt)) !== u.hash){ err.textContent = '用戶名或密碼錯誤'; $('#authPw').value = ''; return; }
+    authEnter(u); logActivity('Login', u.name); saveData();
+  });
+  $('#btnLogout').addEventListener('click', authLogout);
+  // if the logged-in user is deleted / password reset elsewhere, kick them out
+  setInterval(()=>{ if(!authResolve && authEl.style.display==='none'){ let tok=null; try{ tok = JSON.parse(sessionStorage.getItem('comsec-auth')||'null'); }catch(e){} if(tok && appUsers.length && !appUsers.some(x=>x.id===tok.id && x.hash===tok.hash)){ alert('你嘅帳戶已經被修改或刪除，請重新登入'); authLogout(); } } }, 30000);
+  // --- admin: user management ---
+  function renderUsers(){
+    $('#usersList').innerHTML = appUsers.map(u=>`<div class="followup-item"><span class="fu-name">${escHtml(u.name)}${u.admin?' <span class="cert-tag">管理員</span>':''}${u.name===currentUser?' <span style="color:var(--slate);font-weight:400;">（你）</span>':''}</span><button class="btn-secondary-outline u-reset" data-id="${u.id}" style="padding:4px 10px;font-size:12px;">重設密碼</button><button class="btn-secondary-outline u-del" data-id="${u.id}" style="padding:4px 10px;font-size:12px;">刪除</button></div>`).join('') || '<div class="followup-empty">未有用戶</div>';
+    $('#usersList').querySelectorAll('.u-reset').forEach(b=>b.addEventListener('click', async ()=>{
+      const u = appUsers.find(x=>x.id===b.dataset.id); if(!u) return;
+      const pw = prompt(`輸入「${u.name}」嘅新密碼（至少 4 位）：`); if(pw == null) return;
+      if(pw.length < 4){ showToast('密碼至少 4 位'); return; }
+      u.salt = newSalt(); u.hash = await hashPw(pw, u.salt);
+      if(u.name === currentUser){ try{ sessionStorage.setItem('comsec-auth', JSON.stringify({id:u.id, hash:u.hash})); }catch(e){} }
+      logActivity('Reset Password', u.name); await saveUsers(); await saveData(); showToast('已重設密碼');
+    }));
+    $('#usersList').querySelectorAll('.u-del').forEach(b=>b.addEventListener('click', async ()=>{
+      const u = appUsers.find(x=>x.id===b.dataset.id); if(!u) return;
+      if(u.name === currentUser){ showToast('唔可以刪除自己'); return; }
+      if(u.admin && appUsers.filter(x=>x.admin).length < 2){ showToast('至少要保留一個管理員'); return; }
+      if(!confirm(`確定刪除用戶「${u.name}」？`)) return;
+      appUsers = appUsers.filter(x=>x.id!==u.id); logActivity('Delete User', u.name); await saveUsers(); await saveData(); renderUsers();
+    }));
+  }
+  $('#btnUsers').addEventListener('click', ()=>{ if(!authAdmin) return; renderUsers(); $('#usersOverlay').classList.add('open'); });
+  $('#usersClose').addEventListener('click', ()=>$('#usersOverlay').classList.remove('open'));
+  $('#nuAdd').addEventListener('click', async ()=>{
+    if(!authAdmin) return;
+    const name = $('#nu_name').value.trim(), pw = $('#nu_pw').value;
+    if(!name){ showToast('請輸入用戶名'); return; }
+    if(pw.length < 4){ showToast('密碼至少 4 位'); return; }
+    if(appUsers.some(x=>x.name.toLowerCase()===name.toLowerCase())){ showToast('呢個用戶名已經存在'); return; }
+    appUsers.push(await makeUser(name, pw, $('#nu_admin').checked));
+    logActivity('Add User', name); await saveUsers(); await saveData();
+    $('#nu_name').value = ''; $('#nu_pw').value = ''; $('#nu_admin').checked = false; renderUsers(); showToast('已新增用戶');
+  });
+
+  // ===== TRASH (recycle bin): detects deletions by diffing against the last saved state =====
+  const TRASH_COLS = {records:'Annual', deregRecords:'Dereg', otherRecords:'Other', feeRecords:'Comsec Fee', companies:'Client', notes:'Note', messageTemplates:'Message'};
+  const TRASH_DAYS = 30;
+  const trashArr = c => ({records, deregRecords, otherRecords, feeRecords, companies, notes, messageTemplates})[c];
+  const trashLabel = (c, it) => c==='feeRecords' ? '🔒 (hidden)' : (it.companyEn || it.title || it.name || it.code || it.id);
+  function trashSnap(){ const o = {}; Object.keys(TRASH_COLS).forEach(c=>{ const m = new Map(); (trashArr(c)||[]).forEach(it=>{ if(it && it.id) m.set(it.id, it); }); o[c] = m; }); return o; }
+  function trashRebase(){ trashBase = trashSnap(); }
+  function trashSync(){
+    if(!trashBase){ trashRebase(); return false; }
+    const cur = trashSnap(); let changed = false; const now = new Date().toISOString();
+    Object.keys(TRASH_COLS).forEach(c=>{
+      const gone = []; trashBase[c].forEach((it,id)=>{ if(!cur[c].has(id)) gone.push(it); });
+      // a huge batch at once is almost certainly an import / overwrite / sync, not a real delete
+      if(gone.length && gone.length <= 30) gone.forEach(it=>{ const tid = 't-'+c+'-'+it.id; if(!trashItems.some(t=>t.id===tid)){ trashItems.push({id:tid, col:c, item:it, label:trashLabel(c,it), deletedAt:now, deletedBy:currentUser}); changed = true; } });
+      const n0 = trashItems.length; trashItems = trashItems.filter(t=> !(t.col===c && t.item && cur[c].has(t.item.id))); if(trashItems.length !== n0) changed = true;
+    });
+    const cutoff = Date.now() - TRASH_DAYS*864e5, n1 = trashItems.length;
+    trashItems = trashItems.filter(t=> new Date(t.deletedAt).getTime() > cutoff); if(trashItems.length !== n1) changed = true;
+    trashBase = cur;
+    if(changed && !cloudOn()){ try{ localStorage.setItem('comsec-trash', JSON.stringify(trashItems)); }catch(e){} }
+    return changed;
+  }
+  let trashQuery = '';
+  function showTrashPage(){ showPage('trashView'); currentPage = 'trash'; renderTrashPage(); syncStickyHscroll(); }
+  function renderTrashPage(){
+    const hiddenFee = trashItems.filter(t=>t.col==='feeRecords').length;
+    const q = trashQuery.trim().toLowerCase();
+    const list = trashItems.filter(t=> (t.col!=='feeRecords' || feeUnlocked()) && (!q || (t.label||'').toLowerCase().includes(q) || (TRASH_COLS[t.col]||'').toLowerCase().includes(q) || (t.deletedBy||'').toLowerCase().includes(q)))
+      .sort((a,b)=>(b.deletedAt||'').localeCompare(a.deletedAt||''));
+    $('#trashCount').textContent = `${list.length} 項`;
+    $('#trashEmpty').style.display = (authAdmin && trashItems.length) ? '' : 'none';
+    $('#trashNote').textContent = (hiddenFee && !feeUnlocked()) ? `另有 ${hiddenFee} 項 Comsec Fee 已刪除，解鎖 Comsec Fee 後先見到。` : '';
+    $('#trashTbody').innerHTML = list.length ? list.map(t=>{
+      const left = Math.max(0, Math.ceil((new Date(t.deletedAt).getTime() + TRASH_DAYS*864e5 - Date.now())/864e5));
+      return `<tr><td style="padding:10px 16px;"><span class="group-tag">${escHtml(TRASH_COLS[t.col]||t.col)}</span></td><td style="font-weight:600;">${escHtml(t.label)}</td><td class="mono">${new Date(t.deletedAt).toLocaleString('zh-HK',{hour12:false})}</td><td>${escHtml(t.deletedBy||'')}</td><td>${left} 日</td><td style="white-space:nowrap;"><button class="btn-secondary-outline tr-restore" data-id="${t.id}" style="padding:5px 10px;font-size:12px;display:inline-flex;">↩ 還原</button> ${authAdmin?`<button class="btn-secondary-outline tr-purge" data-id="${t.id}" style="padding:5px 10px;font-size:12px;display:inline-flex;">永久刪除</button>`:''}</td></tr>`;
+    }).join('') : '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--slate);">回收站是空嘅</td></tr>';
+    $('#trashTbody').querySelectorAll('.tr-restore').forEach(b=>b.addEventListener('click', ()=>trashRestore(b.dataset.id)));
+    $('#trashTbody').querySelectorAll('.tr-purge').forEach(b=>b.addEventListener('click', ()=>trashPurge(b.dataset.id)));
+  }
+  async function trashSave(){ trashSync(); await saveData(); await saveCompanies(); await saveNotes(); await saveMessages(); if(!cloudOn()){ try{ localStorage.setItem('comsec-trash', JSON.stringify(trashItems)); }catch(e){} } }
+  async function trashRestore(id){
+    const t = trashItems.find(x=>x.id===id); if(!t) return;
+    const arr = trashArr(t.col);
+    if(arr.some(x=>x.id===t.item.id)){ showToast('呢項已經存在'); }
+    else {
+      arr.push(t.item);
+      logActivity('Restore from Trash', t.col==='feeRecords' ? 'Comsec Fee' : t.label, TRASH_COLS[t.col]);
+    }
+    trashItems = trashItems.filter(x=>x.id!==id);
+    await trashSave(); renderTrashPage(); updateSidebarBadges(); showToast('已還原 Restored');
+  }
+  async function trashPurge(id){
+    const t = trashItems.find(x=>x.id===id); if(!t || !authAdmin) return;
+    if(!confirm(`永久刪除「${t.label}」？之後唔再還原得到。`)) return;
+    trashItems = trashItems.filter(x=>x.id!==id); logActivity('Purge from Trash', t.col==='feeRecords' ? 'Comsec Fee' : t.label);
+    await trashSave(); renderTrashPage();
+  }
+  $('#trashSearch').addEventListener('input', e=>{ trashQuery = e.target.value; renderTrashPage(); });
+  $('#trashEmpty').addEventListener('click', async ()=>{
+    if(!authAdmin || !trashItems.length) return;
+    if(!confirm(`清空回收站（${trashItems.length} 項）？永久刪除，唔再還原得到。`)) return;
+    logActivity('Empty Trash', `${trashItems.length} items`); trashItems = [];
+    await trashSave(); renderTrashPage();
+  });
+
+  (async function init(){ await loadData(); await loadLocalBackups(); await tryRestoreLinkedFile(); if(!cloudOn()){ try{ appSettings = JSON.parse(localStorage.getItem('comsec-settings')||'[]'); }catch(e){ appSettings = []; } } await cloudInit(); await tryRestoreBackupFolder(); await authStart(); if(!cloudOn()){ try{ trashItems = JSON.parse(localStorage.getItem('comsec-trash')||'[]'); }catch(e){ trashItems = []; } } trashRebase(); showModeContent('annual'); setTimeout(maybeDailyPopup, 800); setTimeout(writePeriodicFolderBackup, 60000); })();
 })();
 </script>
 </body>
