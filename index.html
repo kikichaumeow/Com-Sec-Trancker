@@ -281,7 +281,10 @@ body.off-view-payment .off-filing-col { display: none !important; }
 .note-card-actions button{background:none;border:none;cursor:pointer;color:var(--slate);opacity:.6;padding:2px;}
 .note-card-actions button:hover{opacity:1;color:var(--ink);}
 .note-card-body{font-size:13px;color:var(--ink);white-space:pre-wrap;line-height:1.6;flex:1;overflow:hidden;}
-.note-card-link.group{background:#f3e8d0;color:#7a5200;}
+.note-card-link.group{background:#f3e8d0;color:#7a5200;cursor:pointer;transition:background .15s,box-shadow .15s;}
+.note-card-link.group:hover{background:#ead8b3;box-shadow:0 0 0 1px #cbb07a;}
+.group-tag[data-group]{cursor:pointer;transition:background .15s,color .15s;}
+.group-tag[data-group]:hover{background:#e3dfd3;color:var(--ink);}
 .notes-type-btn{border:1px solid var(--hair-dark);background:var(--paper);border-radius:16px;padding:4px 12px;font-size:12px;cursor:pointer;margin-right:6px;}
 .notes-type-btn.active{background:var(--navy);color:#fff;}
 .note-card-link{font-size:11px;color:var(--navy);background:var(--navy-bg);display:inline-block;padding:2px 7px;border-radius:5px;margin-bottom:6px;width:fit-content;}
@@ -439,7 +442,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
 <div class="topbar">
   <div class="brand">
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-13-v11</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-13-v14</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -1392,6 +1395,17 @@ body.off-view-payment .off-filing-col { display: none !important; }
   </div>
 </div>
 
+<div class="overlay" id="groupOverlay">
+  <div class="modal" style="max-width:640px;">
+    <h2><span id="groupModalTitle">🏷 Group</span><button type="button" id="closeGroupModal">✕</button></h2>
+    <div id="groupModalBody" class="followup-preview" style="max-height:62vh;"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary-outline" id="groupJumpClients" style="padding:8px 14px;font-size:13px;">去 Client Info 睇 →</button>
+      <button type="button" class="btn-secondary" id="closeGroupModal2">Close</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="cbOverlay">
   <div class="modal" style="max-width:640px;">
     <h2><span id="cbTitle">✎ 批量改</span><button id="closeCb">✕</button></h2>
@@ -2286,7 +2300,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-13-v11';
+  const APP_BUILD = '2026-12-13-v14';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -3190,7 +3204,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       const dueTxt = paidRow ? '' : (d===null ? '' : d<0 ? `<div style="color:#b3261e;font-size:12px;font-weight:700;">逾期 ${-d} 日</div>` : `<div style="color:var(--slate);font-size:12px;">${d} 日後</div>`);
       return `<tr>
         <td style="padding-left:16px;"><input type="checkbox" class="br-chk" data-co="${escHtml(co.id)}" data-year="${escHtml(f.year)}"></td>
-        <td class="company-cell"><div class="en">${escHtml(co.companyEn)}</div>${co.companyZh?`<div class="zh">${escHtml(co.companyZh)}</div>`:''}${co.group?`<div class="chip-row"><span class="group-tag">${escHtml(co.group)}</span></div>`:''}</td>
+        <td class="company-cell"><div class="en">${escHtml(co.companyEn)}</div>${co.companyZh?`<div class="zh">${escHtml(co.companyZh)}</div>`:''}${co.group?`<div class="chip-row"><span class="group-tag" data-group="${escHtml(co.group.trim())}" title="撳一下睇呢個 Group 有咩公司">${escHtml(co.group)}</span></div>`:''}</td>
         <td class="mono">${escHtml(co.brNumber||'')}</td>
         <td><div class="mono">${escHtml(f.due||'')}</div>${dueTxt}</td>
         <td>${paidRow?'<span class="status-chip Completed"><span class="stamp-dot">繳</span>Paid</span>':'<span class="status-chip Pending"><span class="stamp-dot">追</span>Unpaid</span>'}</td>
@@ -3797,25 +3811,26 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     await writeToLinkedFile();
     await cloudPush();
   }
-  function sortTemplates(){ messageTemplates.sort((a,b)=> (a.order ?? 1e9) - (b.order ?? 1e9) || String(a.name||'').localeCompare(String(b.name||''), 'en', {sensitivity:'base', numeric:true})); }
-  function renderMessages(){
+  function sortedTemplates(){ return [...messageTemplates].sort((a,b)=> (a.order ?? 1e9) - (b.order ?? 1e9) || String(a.name||'').localeCompare(String(b.name||''), 'en', {sensitivity:'base', numeric:true})); }
+  function renderMessages(forceDetail){
     const listEl = $('#msgList');
-    sortTemplates();
-    listEl.innerHTML = messageTemplates.length ? messageTemplates.map((t,i)=>`
+    const sorted = sortedTemplates();
+    listEl.innerHTML = sorted.length ? sorted.map((t,i)=>`
       <div class="msg-item ${t.id===activeMessageId?'active':''}" data-id="${t.id}">
         <span style="flex:1">${escHtml(t.name)}</span>
         <button class="msg-del msg-mv" data-id="${t.id}" data-d="-1" title="上移 Move up" ${i===0?'disabled style="visibility:hidden"':''}>▲</button>
-        <button class="msg-del msg-mv" data-id="${t.id}" data-d="1" title="下移 Move down" ${i===messageTemplates.length-1?'disabled style="visibility:hidden"':''}>▼</button>
+        <button class="msg-del msg-mv" data-id="${t.id}" data-d="1" title="下移 Move down" ${i===sorted.length-1?'disabled style="visibility:hidden"':''}>▼</button>
         <button class="msg-del" data-id="${t.id}" title="Delete">🗑</button>
       </div>`).join('') : '<div class="msg-empty" style="padding:20px 4px;text-align:left;">未有模板 No templates yet</div>';
 
     listEl.querySelectorAll('.msg-mv').forEach(btn=>{
       btn.addEventListener('click', async e=>{
         e.stopPropagation();
-        const i = messageTemplates.findIndex(m=>m.id===btn.dataset.id), j = i + (+btn.dataset.d);
-        if(i<0 || j<0 || j>=messageTemplates.length) return;
-        [messageTemplates[i], messageTemplates[j]] = [messageTemplates[j], messageTemplates[i]];
-        messageTemplates.forEach((m,k)=>{ m.order = k; });
+        const list = sortedTemplates();
+        const i = list.findIndex(m=>m.id===btn.dataset.id), j = i + (+btn.dataset.d);
+        if(i<0 || j<0 || j>=list.length) return;
+        [list[i], list[j]] = [list[j], list[i]];
+        list.forEach((m,k)=>{ m.order = k; });
         await saveMessages();
         renderMessages();
       });
@@ -3823,8 +3838,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     listEl.querySelectorAll('.msg-item').forEach(el=>{
       el.addEventListener('click', e=>{
         if(e.target.closest('.msg-del')) return;
+        if(activeMessageId === el.dataset.id) return;
         activeMessageId = el.dataset.id;
-        renderMessages();
+        renderMessages(true);
       });
     });
     listEl.querySelectorAll('.msg-del:not(.msg-mv)').forEach(btn=>{
@@ -3846,9 +3862,22 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const detail = $('#msgDetailCol');
     const active = messageTemplates.find(t=>t.id===activeMessageId);
     if(!active){
+      delete detail.dataset.editingId;
+      delete detail.dataset.origName;
+      delete detail.dataset.origBody;
       detail.innerHTML = '<div class="msg-empty">Select a template on the left, or create a new one.</div>';
       return;
     }
+    const curNameEl = $('#msgNameInput'), curBodyEl = $('#msgBodyInput');
+    if(!forceDetail && detail.dataset.editingId === String(active.id) && curNameEl && curBodyEl){
+      const isFocused = detail.contains(document.activeElement);
+      const isDirty = curNameEl.value !== (detail.dataset.origName ?? '') || curBodyEl.value !== (detail.dataset.origBody ?? '');
+      const sameRemote = (active.name || '') === (detail.dataset.origName ?? '') && (active.body || '') === (detail.dataset.origBody ?? '');
+      if(isFocused || isDirty || sameRemote) return;
+    }
+    detail.dataset.editingId = String(active.id);
+    detail.dataset.origName = active.name || '';
+    detail.dataset.origBody = active.body || '';
     detail.innerHTML = `
       <label class="msg-field-label">模板名稱 Template Name</label>
       <input type="text" id="msgNameInput" class="msg-name-input" value="${escHtml(active.name)}">
@@ -3866,11 +3895,11 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       <div class="wa-row" style="margin-top:16px;">
         <button class="btn-secondary" id="saveMsgBtn" style="flex:1;">儲存 Save</button>
       </div>`;
-    document.querySelectorAll('.placeholder-btn').forEach(btn=>{
+    detail.querySelectorAll('.placeholder-btn').forEach(btn=>{
       btn.addEventListener('click', ()=>{
         const ta = $('#msgBodyInput');
         const ph = btn.dataset.ph;
-        const start = ta.selectionStart, end = ta.selectionEnd;
+        const start = ta.selectionStart ?? ta.value.length, end = ta.selectionEnd ?? ta.value.length;
         ta.value = ta.value.slice(0, start) + ph + ta.value.slice(end);
         ta.focus();
         ta.selectionStart = ta.selectionEnd = start + ph.length;
@@ -3879,10 +3908,14 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     $('#saveMsgBtn').addEventListener('click', async ()=>{
       const name = $('#msgNameInput').value.trim();
       if(!name){ showToast('請填寫模板名稱 Please enter a template name'); return; }
+      const cur = messageTemplates.find(t=>t.id===activeMessageId);
+      if(!cur){ showToast('模板已被刪除 Template was deleted'); renderMessages(true); return; }
       pushUndo();
       logActivity('Edit Message Template', name);
-      active.name = name;
-      active.body = $('#msgBodyInput').value;
+      cur.name = name;
+      cur.body = $('#msgBodyInput').value;
+      detail.dataset.origName = cur.name;
+      detail.dataset.origBody = cur.body;
       await saveMessages();
       renderMessages();
       showToast('已儲存 Saved');
@@ -3895,7 +3928,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     messageTemplates.push(t);
     activeMessageId = t.id;
     await saveMessages();
-    renderMessages();
+    renderMessages(true);
   });
 
   // --- NOTES ---
@@ -4168,7 +4201,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
           ${co.companyZh ? `<div style="color:var(--slate);font-size:12.5px;">${highlightMatch(co.companyZh, clientsSearchQuery)}</div>` : ''}
           ${co.code ? `<div class="mono" style="font-size:11px;color:var(--slate);margin-top:2px;">Ref: ${escHtml(co.code)}</div>` : ''}
         </td>
-        <td>${co.group ? `<span class="group-tag">${highlightMatch(co.group, clientsSearchQuery)}</span>` : '—'}</td>
+        <td>${co.group ? `<span class="group-tag" data-group="${escHtml(co.group.trim())}" title="撳一下睇呢個 Group 有咩公司">${highlightMatch(co.group, clientsSearchQuery)}</span>` : '—'}</td>
         <td class="mono">${highlightMatch(co.brNumber||'—', clientsSearchQuery)}</td>
         <td>${escHtml(co.secretary||'—')}</td>
         <td>${escHtml(co.ro||'—')}</td>
@@ -4430,6 +4463,8 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     updateNotesPrintBtn();
     grid.innerHTML = sorted.map(n=>{
       const co = n.companyId ? companies.find(c=>c.id===n.companyId) : null;
+      const coGrp = (co && (co.group||'').trim()) || '';
+      const nGrp = (n.group||'').trim();
       return `
       <div class="note-card ${notesSel.has(n.id)?'sel':''}" data-id="${n.id}">
         <div class="note-card-head">
@@ -4440,7 +4475,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
             <button class="note-del" data-id="${n.id}" title="Delete">🗑</button>
           </div>
         </div>
-        ${co ? `<div class="note-card-link">🔗 ${escHtml(co.companyEn)}</div>` : ''}${(co && (co.group||'').trim()) ? `<div class="note-card-link group">🏷 ${escHtml(co.group.trim())}</div>` : ''}${n.group ? `<div class="note-card-link group">🏷 ${escHtml(n.group)}（共 ${companies.filter(c=>(c.group||'').trim()===n.group).length} 間）</div>` : ''}
+        ${co ? `<div class="note-card-link">🔗 ${escHtml(co.companyEn)}</div>` : ''}${coGrp ? `<div class="note-card-link group" data-group="${escHtml(coGrp)}" title="撳一下睇呢個 Group 有咩公司">🏷 ${escHtml(coGrp)}（共 ${groupCompaniesOf(coGrp).length} 間）</div>` : ''}${nGrp ? `<div class="note-card-link group" data-group="${escHtml(nGrp)}" title="撳一下睇呢個 Group 有咩公司">🏷 ${escHtml(nGrp)}（共 ${groupCompaniesOf(nGrp).length} 間）</div>` : ''}
         <div class="note-card-body">${highlightMatch(n.content||'', notesSearchQuery)}</div>
         <div class="note-card-time">${fmtNoteTime(n.updatedAt)}</div>
       </div>`;
@@ -4464,6 +4499,86 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       }
     }));
   }
+  let activeGroupModalName = '';
+  function groupCompaniesOf(grp){
+    const g = String(grp||'').trim();
+    if(!g) return [];
+    const exact = companies.filter(c => (c.group||'').trim() === g);
+    if(exact.length) return exact;
+    const gl = g.toLowerCase();
+    return companies.filter(c => (c.group||'').trim().toLowerCase() === gl);
+  }
+  function closeGroupModal(){ $('#groupOverlay').classList.remove('open'); }
+  function openGroupModal(grp){
+    const g = String(grp||'').trim();
+    if(!g) return;
+    activeGroupModalName = g;
+    const list = [...groupCompaniesOf(g)].sort((a,b)=> (!!a.archived - !!b.archived) || (a.companyEn||'').localeCompare(b.companyEn||''));
+    const nArch = list.filter(c=>c.archived).length;
+    $('#groupModalTitle').textContent = `🏷 ${g}（共 ${list.length} 間公司${nArch ? `，${nArch} 間已封存` : ''}）`;
+    const body = $('#groupModalBody');
+    if(!list.length){
+      body.innerHTML = '<div class="followup-empty">呢個 Group 暫時未有公司資料</div>';
+    } else {
+      body.innerHTML = list.map(c=>{
+        const meta = [
+          c.code ? `Ref: ${escHtml(c.code)}` : '',
+          c.brNumber ? `BR#: ${escHtml(c.brNumber)}` : '',
+          c.secretary ? `Sec: ${escHtml(c.secretary)}` : '',
+          c.ro ? `RO: ${escHtml(c.ro)}` : ''
+        ].filter(Boolean).join(' · ');
+        return `<div class="followup-item" style="align-items:center;gap:10px;${c.archived?'opacity:.62;background:rgba(0,0,0,.025);':''}">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span>${escHtml(c.companyEn)}</span>
+              <span class="jurisdiction-badge ${escHtml(c.jurisdiction||'HK')}">${escHtml(c.jurisdiction||'HK')}</span>
+              ${c.archived ? `<span style="font-size:11px;background:#f3e8d0;color:#7a5200;padding:1px 6px;border-radius:4px;">📦 已封存</span>` : ''}
+            </div>
+            ${c.companyZh ? `<div style="font-size:12.5px;color:var(--slate);margin-top:2px;">${escHtml(c.companyZh)}</div>` : ''}
+            ${meta ? `<div class="mono" style="font-size:11.5px;color:var(--slate);margin-top:3px;">${meta}</div>` : ''}
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button type="button" class="btn-secondary-outline grp-co-hist" data-id="${escHtml(c.id)}" style="padding:5px 10px;font-size:12px;" title="文件紀錄 History">${HIST_ICON} 紀錄</button>
+            <button type="button" class="btn-secondary-outline grp-co-edit" data-id="${escHtml(c.id)}" style="padding:5px 10px;font-size:12px;" title="公司資料 Client Info">✎ 資料</button>
+          </div>
+        </div>`;
+      }).join('');
+      body.querySelectorAll('.grp-co-hist').forEach(b=>b.addEventListener('click', ()=>{
+        const co = companies.find(x=>x.id===b.dataset.id);
+        if(co){ closeGroupModal(); openCompanyHistory(co); }
+      }));
+      body.querySelectorAll('.grp-co-edit').forEach(b=>b.addEventListener('click', ()=>{
+        const co = companies.find(x=>x.id===b.dataset.id);
+        if(co){ closeGroupModal(); openClientModal(co); }
+      }));
+    }
+    $('#groupOverlay').classList.add('open');
+  }
+  $('#closeGroupModal').addEventListener('click', closeGroupModal);
+  $('#closeGroupModal2').addEventListener('click', closeGroupModal);
+  $('#groupOverlay').addEventListener('click', e=>{ if(e.target === $('#groupOverlay')) closeGroupModal(); });
+  $('#groupJumpClients').addEventListener('click', ()=>{
+    if(!activeGroupModalName) return;
+    const list = groupCompaniesOf(activeGroupModalName);
+    if(list.some(c=>c.archived) && !showArchivedClients){
+      showArchivedClients = true;
+      if($('#showArchived')) $('#showArchived').checked = true;
+    }
+    clientsSearchQuery = activeGroupModalName;
+    if($('#clientsSearchInput')) $('#clientsSearchInput').value = activeGroupModalName;
+    if($('#clientsSearchClear')) $('#clientsSearchClear').style.display = '';
+    closeGroupModal();
+    document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.toggle('active', i.dataset.mode==='clients'));
+    showClientsPage();
+  });
+  document.addEventListener('click', e=>{
+    const gEl = e.target.closest && e.target.closest('[data-group]');
+    if(gEl && gEl.dataset.group){
+      e.stopPropagation();
+      e.preventDefault();
+      openGroupModal(gEl.dataset.group);
+    }
+  });
   function populateNoteCompanyPick(){
     const q = ($('#noteCompanySearch') ? $('#noteCompanySearch').value : '').trim().toLowerCase();
     const hit = s => !q || String(s||'').toLowerCase().includes(q);
@@ -4792,7 +4907,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const done = isItemDone(item, key);
     let cls = 'ok';
     if(done) cls = 'done';
-    else { const d = daysUntil(item.dueDate); if(d<0) cls='overdue'; else if(d<=7) cls='due'; }
+    else { const d = daysUntil(item.dueDate); if(d<0) cls='overdue'; else if(d<=14) cls='due'; }
     return {date: item.dueDate, cls, done};
   }
   function offshoreGroupInfo(rec, keys){
@@ -4804,7 +4919,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const allDone = entries.every(o => isItemDone(o.item, o.key));
     let cls = 'ok';
     if(allDone) cls = 'done';
-    else { const d = daysUntil(date); if(d<0) cls='overdue'; else if(d<=7) cls='due'; }
+    else { const d = daysUntil(date); if(d<0) cls='overdue'; else if(d<=14) cls='due'; }
     return {date, cls, allDone};
   }
   function offshoreDoneCount(rec){
@@ -4821,7 +4936,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       let cls = 'ok';
       const done = isItemDone(item, it.key);
       if(done) cls = 'done';
-      else { const d = daysUntil(item.dueDate); if(d<0) cls='overdue'; else if(d<=7) cls='due'; }
+      else { const d = daysUntil(item.dueDate); if(d<0) cls='overdue'; else if(d<=14) cls='due'; }
       return `<span class="item-dot ${cls}" title="${it.label}: ${fmtDate(item.dueDate)} · ${done?'Completed/Settled':'Pending'}"></span>`;
     }).join('');
   }
@@ -4950,7 +5065,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const companyStr = rec.companyZh ? `${rec.companyEn}（${rec.companyZh}）` : rec.companyEn;
     $('#waText').value = `您好，關於 ${companyStr} 嘅${label}，截止日期係 ${deadline}，麻煩盡快回覆，多謝！\n\n— ${secretary}`;
     waRecId = id; waRecType = type;
-    $('#waTemplatePick').innerHTML = '<option value="">— 自訂 Custom —</option>' + messageTemplates.map(t=>`<option value="${t.id}">${escHtml(t.name)}</option>`).join('');
+    $('#waTemplatePick').innerHTML = '<option value="">— 自訂 Custom —</option>' + sortedTemplates().map(t=>`<option value="${t.id}">${escHtml(t.name)}</option>`).join('');
     $('#waTemplatePick').value = '';
     $('#waOverlay').classList.add('open');
   }
@@ -5182,7 +5297,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const d = daysUntil(pd.date);
     if(d === null) return {cls:'ok', label:'—'};
     if(d < 0) return {cls:'overdue', label:`${Math.abs(d)}d overdue`};
-    if(d <= 7) return {cls:'due', label: d===0?'Due today':`${d}d left`};
+    if(d <= 14) return {cls:'due', label: d===0?'Due today':`${d}d left`};
     return {cls:'ok', label:`${d}d left`};
   }
 
@@ -5216,14 +5331,14 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const total = yList.length;
     const pending = yList.filter(r=>!isCompletedOverall(r)).length;
     const overdue = yList.filter(r=>!isCompletedOverall(r) && daysUntil(primaryDeadline(r).date) < 0).length;
-    const dueSoon = yList.filter(r=>{ if(isCompletedOverall(r)) return false; const d=daysUntil(primaryDeadline(r).date); return d!==null && d>=0 && d<=7; }).length;
+    const dueSoon = yList.filter(r=>{ if(isCompletedOverall(r)) return false; const d=daysUntil(primaryDeadline(r).date); return d!==null && d>=0 && d<=14; }).length;
     const done = yList.filter(r=>isCompletedOverall(r)).length;
     
     const items = [
       {key:'', cls:'', num:total, label:'總數 Total'},
       {key:'pending', cls:'', num:pending, label:'待處理 Pending'},
       {key:'overdue', cls:'overdue', num:overdue, label:'逾期 Overdue'},
-      {key:'due', cls:'due', num:dueSoon, label:'7日內到期 Due ≤7d'},
+      {key:'due', cls:'due', num:dueSoon, label:'14日內到期 Due ≤14d'},
       {key:'done', cls:'done', num:done, label:'已完成 Completed'},
     ];
     $('#statsAnnual').innerHTML = items.map(it=>`
@@ -5296,7 +5411,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       if(activeStat === 'pending' && isCompletedOverall(r)) return false;
       if(activeStat === 'done' && !isCompletedOverall(r)) return false;
       if(activeStat === 'overdue' && !(!isCompletedOverall(r) && daysUntil(primaryDeadline(r).date) < 0)) return false;
-      if(activeStat === 'due' && !(!isCompletedOverall(r) && (()=>{const d=daysUntil(primaryDeadline(r).date); return d!==null && d>=0 && d<=7;})())) return false;
+      if(activeStat === 'due' && !(!isCompletedOverall(r) && (()=>{const d=daysUntil(primaryDeadline(r).date); return d!==null && d>=0 && d<=14;})())) return false;
       return true;
     });
 
@@ -5372,7 +5487,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
           <div class="en">${escHtml(r.companyEn)}<span class="jurisdiction-badge ${r.jurisdiction}">${r.jurisdiction}</span></div>
           ${r.companyZh ? `<div class="zh">${escHtml(r.companyZh)}</div>` : ''}
           <div class="chip-row">
-            ${r.group ? `<span class="group-tag">${escHtml(r.group)}</span>` : ''}
+            ${r.group ? `<span class="group-tag" data-group="${escHtml(r.group.trim())}" title="撳一下睇呢個 Group 有咩公司">${escHtml(r.group)}</span>` : ''}
             ${brChip(r)}
             ${(!isHK && ai && ai.note) ? `<span class="cert-tag" style="background:#fff3cd;color:#7a5200;">📝 ${escHtml(ai.note)}</span>` : ''}
             ${coiN>0 ? `<span class="cert-tag">COI ×${coiN}</span>` : ''}
@@ -6207,7 +6322,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         $('#waText').value =  `您好，關於 ${rec.companyZh ? `${rec.companyEn}（${rec.companyZh}）` : rec.companyEn} 嘅${primaryDeadline(rec).label||'申報'}，截止日期係 ${fmtDate(primaryDeadline(rec).date)||'TBC'}，麻煩盡快回覆，多謝！\n\n— ${rec.secretary||'Com Sec'}`;
         waRecId = rec.id;
         waRecType = 'annual';
-        $('#waTemplatePick').innerHTML = '<option value="">— 自訂 Custom —</option>' + messageTemplates.map(t=>`<option value="${t.id}">${escHtml(t.name)}</option>`).join('');
+        $('#waTemplatePick').innerHTML = '<option value="">— 自訂 Custom —</option>' + sortedTemplates().map(t=>`<option value="${t.id}">${escHtml(t.name)}</option>`).join('');
         $('#waTemplatePick').value = '';
         $('#waOverlay').classList.add('open'); 
       }
@@ -6616,7 +6731,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   });
 
   document.addEventListener('keydown', e=>{
-    if(e.key === 'Escape'){ closeModal(); closeDeregModal(); closeOtherModal(); $('#waOverlay').classList.remove('open'); $('#followupOverlay').classList.remove('open'); $('#backupsOverlay').classList.remove('open'); $('#calDayOverlay').classList.remove('open'); $('#cleanupOverlay').classList.remove('open'); }
+    if(e.key === 'Escape'){ closeModal(); closeDeregModal(); closeOtherModal(); $('#waOverlay').classList.remove('open'); $('#followupOverlay').classList.remove('open'); $('#backupsOverlay').classList.remove('open'); $('#calDayOverlay').classList.remove('open'); $('#cleanupOverlay').classList.remove('open'); $('#groupOverlay').classList.remove('open'); }
+    const tag = (e.target && e.target.tagName) || '';
+    if(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
     const cmd = e.ctrlKey || e.metaKey;
     if(cmd && !e.shiftKey && e.key.toLowerCase() === 'z'){ e.preventDefault(); performUndo(); }
     else if(cmd && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))){ e.preventDefault(); performRedo(); }
