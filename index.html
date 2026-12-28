@@ -442,7 +442,7 @@ body.off-view-payment .off-filing-col { display: none !important; }
 <div class="topbar">
   <div class="brand">
     <div>
-      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-13-v14</span></h1>
+      <h1>Company Secretary <span style="font-size:11px;font-weight:600;color:var(--slate);vertical-align:middle;">build 2026-12-13-v16</span></h1>
       <p>Annual Return • Deregistration • Compliance</p>
       <div class="sync-note">
         <span id="cloudStatus"></span><br>
@@ -743,9 +743,14 @@ body.off-view-payment .off-filing-col { display: none !important; }
         <div class="modal" style="max-width:560px;">
           <h2><span id="feeModalTitle">新增 Invoice</span><button type="button" id="feeModalClose">✕</button></h2>
           <div class="form-grid">
-            <div><label class="required">Invoice No.</label><input type="text" id="fee_no" placeholder="例如 INV-2026-001"></div>
-            <div><label class="required">Amount 銀碼 (HK$)</label><input type="text" id="fee_amount" inputmode="decimal" placeholder="0.00"></div>
+            <div id="fee_noWrap"><label class="required">Invoice No.</label><input type="text" id="fee_no" placeholder="例如 INV-2026-001"></div>
+            <div id="fee_amtWrap"><label class="required">Amount 銀碼 (HK$)</label><input type="text" id="fee_amount" inputmode="decimal" placeholder="0.00"></div>
             <div class="full"><label class="required">Company 公司</label><div style="position:relative;"><input type="text" id="fee_company" autocomplete="off" placeholder="自己輸入公司名，或打字搜尋已有公司"><div id="feeSuggest" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:60;background:#fff;border:1px solid var(--hair-dark);border-radius:7px;max-height:220px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.15);"></div></div></div>
+            <div class="full" id="fee_groupBox" style="display:none;">
+              <label id="fee_groupTitle"></label>
+              <div style="margin:4px 0;"><button type="button" class="btn-secondary" id="fee_gAll" style="padding:4px 10px;height:auto;margin:0 6px 0 0;">全選</button><button type="button" class="btn-secondary" id="fee_gNone" style="padding:4px 10px;height:auto;margin:0;">全不選</button> <span style="font-size:12px;color:var(--slate);">剔咗嘅公司要填 Invoice No. 同銀碼，各自生成一張 Invoice</span></div>
+              <div id="fee_groupList" style="max-height:240px;overflow:auto;border:1px solid var(--hair-dark);border-radius:8px;padding:8px;display:grid;gap:6px;"></div>
+            </div>
             <div><label>Status 狀態</label><select id="fee_status"><option value="Unpaid">Unpaid 未收</option><option value="Paid">Paid 已收</option></select></div>
             <div><label>Paid Date 付款日期</label><input type="date" id="fee_paidDate"></div>
             <div class="full"><label>Payment Method 付款方法</label><select id="fee_method"><option value="">—</option><option>Cheque</option><option>Bank in slip</option><option>Online bank transfer</option><option>FPS</option><option>Cash</option></select></div>
@@ -1190,8 +1195,15 @@ body.off-view-payment .off-filing-col { display: none !important; }
           <button type="button" class="btn-secondary" id="btnViewCompanyNotesOther" style="display:none; padding:9px 12px; height:auto; margin:0; white-space:nowrap;">📝 睇Notes</button>
         </div>
       </div>
-      <div><label class="required">Company Name (English)</label><input type="text" id="o_en"></div>
-      <div><label>BR#</label><input type="text" id="o_br"></div>
+      <div class="full" id="o_groupBox" style="display:none;">
+        <label id="o_groupTitle"></label>
+        <div style="margin:4px 0;"><button type="button" class="btn-secondary" id="o_groupAll" style="padding:4px 10px;height:auto;margin:0 6px 0 0;">全選</button><button type="button" class="btn-secondary" id="o_groupNone" style="padding:4px 10px;height:auto;margin:0;">全不選</button></div>
+        <div id="o_groupList" style="max-height:200px;overflow:auto;border:1px solid var(--border,#ddd);border-radius:8px;padding:8px;display:grid;gap:4px;"></div>
+      </div>
+      <div class="full" id="o_nameBrRow" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div><label class="required">Company Name (English)</label><input type="text" id="o_en"></div>
+        <div><label>BR#</label><input type="text" id="o_br"></div>
+      </div>
 
       <div class="full">
         <label>文件類型 Document Type(s) — 可以揀多過一項</label>
@@ -1214,9 +1226,9 @@ body.off-view-payment .off-filing-col { display: none !important; }
         </select>
         <input type="text" id="o_method_other" placeholder="請註明 specify..." style="margin-top:6px;display:none;">
       </div>
-      <div><label>Sent Date</label><input type="text" class="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="o_sent"></div>
-      <div><label>Returned Date</label><input type="text" class="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="o_returned"></div>
-      <div><label>Complete Date</label><input type="text" class="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="o_completeDate"></div>
+      <div><label>Sent Date</label><div style="display:flex;gap:6px;"><input type="text" class="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="o_sent" style="flex:1;"><button type="button" class="btn-secondary" id="o_sentToday" style="padding:6px 10px;height:auto;margin:0;white-space:nowrap;">今日</button></div></div>
+      <div><label>Returned Date</label><div style="display:flex;gap:6px;"><input type="text" class="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="o_returned" style="flex:1;"><button type="button" class="btn-secondary" id="o_returnedToday" style="padding:6px 10px;height:auto;margin:0;white-space:nowrap;">今日</button></div></div>
+      <div><label>Complete Date</label><div style="display:flex;gap:6px;"><input type="text" class="date-text" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="o_completeDate" style="flex:1;"><button type="button" class="btn-secondary" id="o_completeToday" style="padding:6px 10px;height:auto;margin:0;white-space:nowrap;">今日</button></div></div>
       <div><label>已提醒次數 Reminders</label><input type="text" id="o_reminders" inputmode="numeric" placeholder="0"></div>
       <div class="full"><label>Notes</label><textarea id="o_notes"></textarea></div>
     </div>
@@ -2300,7 +2312,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   let suppressConflictCheck = false;
-  const APP_BUILD = '2026-12-13-v14';
+  const APP_BUILD = '2026-12-13-v16';
   let appStale = false;
   function markStale(newer){
     if(appStale) return; appStale = true;
@@ -6122,7 +6134,10 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     $('#btnModalOtherDelete').style.display = rec ? 'block' : 'none';
 
     const sorted = [...companies].sort((a,b)=>a.companyEn.localeCompare(b.companyEn));
-    $('#o_companyPick').innerHTML = '<option value="">—  New Company —</option>' + sorted.map(c=>`<option value="${c.id}">${c.companyEn}</option>`).join('');
+    const grpCounts = {};
+    companies.forEach(c=>{ const g=(c.group||'').trim(); if(g) grpCounts[g]=(grpCounts[g]||0)+1; });
+    const grpOpts = rec ? '' : (Object.keys(grpCounts).length ? '<optgroup label="Group（一次過加晒成組公司）">' + Object.keys(grpCounts).sort().map(g=>`<option value="g:${escHtml(g)}">Group: ${escHtml(g)}（${grpCounts[g]} 間）</option>`).join('') + '</optgroup>' : '');
+    $('#o_companyPick').innerHTML = '<option value="">—  New Company —</option>' + grpOpts + sorted.map(c=>`<option value="${c.id}">${c.companyEn}</option>`).join('');
     const matchedCo = rec ? (rec.companyId ? companies.find(c=>c.id===rec.companyId) : null) || companies.find(c=>(c.companyEn||'').trim().toLowerCase()===(rec.companyEn||'').trim().toLowerCase()) : null;
     $('#o_companyPick').value = matchedCo ? matchedCo.id : '';
     $('#btnDeleteMasterCompanyOther').style.display = matchedCo ? 'block' : 'none';
@@ -6153,6 +6168,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     $('#o_reminders').value = rec?.reminders || 0;
     $('#o_notes').value = rec?.notes || '';
 
+    refreshOtherGroupUI();
     otherOverlay.classList.add('open');
     $('#o_en').focus();
   }
@@ -6161,8 +6177,28 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   $('#cancelOtherBtn').addEventListener('click', closeOtherModal);
   // click-outside-to-close removed - must use X / Cancel button
 
+  function otherGroupMode(){ return !otherEditingId && ($('#o_companyPick').value||'').startsWith('g:'); }
+  function refreshOtherGroupUI(){
+    const gm = otherGroupMode();
+    $('#o_nameBrRow').style.display = gm ? 'none' : '';
+    $('#o_groupBox').style.display = gm ? '' : 'none';
+    if(!gm) return;
+    const grp = $('#o_companyPick').value.slice(2);
+    const list = groupCompaniesOf(grp).slice().sort((a,b)=>(a.companyEn||'').localeCompare(b.companyEn||''));
+    $('#o_groupTitle').textContent = `Group「${grp}」共 ${list.length} 間公司 — 會為已剔選嘅公司各建立一筆記錄`;
+    $('#o_groupList').innerHTML = list.map(c=>`<label class="doctype-chk" style="display:flex;gap:6px;"><input type="checkbox" value="${c.id}" ${c.archived?'':'checked'}> ${escHtml(c.companyEn||'')}${c.brNumber?' <span style="opacity:.6">('+escHtml(c.brNumber)+')</span>':''}${c.archived?' <span style="opacity:.6">[archived]</span>':''}</label>`).join('');
+  }
+  $('#o_groupAll').addEventListener('click', ()=>document.querySelectorAll('#o_groupList input').forEach(cb=>cb.checked=true));
+  $('#o_groupNone').addEventListener('click', ()=>document.querySelectorAll('#o_groupList input').forEach(cb=>cb.checked=false));
+  [['o_sentToday','o_sent'],['o_returnedToday','o_returned'],['o_completeToday','o_completeDate']].forEach(([b,f])=>{
+    $('#'+b).addEventListener('click', ()=>{ $('#'+f).value = localToday(); });
+  });
   $('#o_companyPick').addEventListener('change', ()=>{
     const id = $('#o_companyPick').value;
+    refreshOtherGroupUI();
+    if(id.startsWith('g:')){
+      $('#btnDeleteMasterCompanyOther').style.display = 'none'; $('#btnViewCompanyNotesOther').style.display = 'none'; return;
+    }
     $('#btnDeleteMasterCompanyOther').style.display = id ? 'block' : 'none';
     if(!id){ $('#btnViewCompanyNotesOther').style.display = 'none'; return; }
     const co = companies.find(c=>c.id===id); if(!co) return;
@@ -6206,6 +6242,27 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   });
 
   $('#saveOtherBtn').addEventListener('click', async ()=>{
+    if(otherGroupMode()){
+      const grp = $('#o_companyPick').value.slice(2);
+      const ids = [...document.querySelectorAll('#o_groupList input[type=checkbox]:checked')].map(cb=>cb.value);
+      const cos = ids.map(id=>companies.find(c=>c.id===id)).filter(Boolean);
+      if(!cos.length){ showToast('請至少揀一間公司 Select at least one company'); return; }
+      const docTypes = [...document.querySelectorAll('#doctypeCheckboxes input[type=checkbox]:checked')].map(cb=>cb.value);
+      if(docTypes.length === 0){ showToast('請至少揀一個文件類型 Please select at least one document type'); return; }
+      const methodSel = $('#o_method').value;
+      const methodFinal = methodSel === 'Other' ? ($('#o_method_other').value.trim() || 'Other') : methodSel;
+      pushUndo();
+      logActivity('New Other Record (Group)', grp + ' x' + cos.length);
+      cos.forEach(co=>{
+        otherRecords.push({id:uid(), companyId: co.id, companyEn: co.companyEn, brNumber: co.brNumber||'',
+          docTypes: [...docTypes], otherText: $('#o_otherText').value.trim(),
+          status: $('#o_status').value, method: methodFinal,
+          sent: $('#o_sent').value.trim(), returned: $('#o_returned').value.trim(), completeDate: $('#o_completeDate').value.trim(),
+          reminders: parseInt($('#o_reminders').value, 10) || 0, notes: $('#o_notes').value.trim()});
+      });
+      await saveData(); closeOtherModal(); renderOther(); showToast(`已為 ${cos.length} 間公司新增記錄 Added ${cos.length} records`);
+      return;
+    }
     const en = $('#o_en').value.trim();
     if(!en){ showToast('請填寫 Company name (English)'); return; }
     const docTypes = [...document.querySelectorAll('#doctypeCheckboxes input[type=checkbox]:checked')].map(cb=>cb.value);
@@ -6777,7 +6834,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   // ===== COMSEC FEE (password protected) =====
   const FEE_PWD = '9426';
   const FEE_METHODS = ['Cheque','Bank in slip','Online bank transfer','FPS','Cash'];
-  let feeFilter = 'all', feeQuery = '', feeEditingId = null;
+  let feeFilter = 'all', feeQuery = '', feeEditingId = null, feeGroupName = null;
   const feeUnlocked = () => { try{ return sessionStorage.getItem('comsec-fee-ok') === '1'; }catch(e){ return false; } };
   const feeAmt = v => { const n = parseFloat(String(v||'').replace(/[,\s$]/g,'')); return isNaN(n) ? 0 : n; };
   const feeMoney = n => n.toLocaleString('en-HK',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -6832,10 +6889,47 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if(markPaid){ $('#fee_status').value = 'Paid'; if(!$('#fee_paidDate').value) $('#fee_paidDate').value = localToday(); }
     $('#feeDelBtn').style.display = r ? '' : 'none';
     $('#feeSuggest').style.display = 'none';
+    feeGroupName = null; refreshFeeGroup();
     $('#feeOverlay').classList.add('open');
   }
   function closeFeeModal(){ $('#feeOverlay').classList.remove('open'); feeEditingId = null; }
+  function refreshFeeGroup(){
+    const gm = !!feeGroupName && !feeEditingId;
+    $('#fee_noWrap').style.display = gm ? 'none' : '';
+    $('#fee_amtWrap').style.display = gm ? 'none' : '';
+    $('#fee_groupBox').style.display = gm ? '' : 'none';
+    if(!gm) return;
+    const list = groupCompaniesOf(feeGroupName).slice().sort((a,b)=>(a.companyEn||'').localeCompare(b.companyEn||''));
+    $('#fee_groupTitle').textContent = `Group「${feeGroupName}」共 ${list.length} 間公司`;
+    $('#fee_groupList').innerHTML = list.map(c=>`<div class="fee-grow" data-co="${escHtml(c.companyEn||'')}" style="display:flex;gap:8px;align-items:center;"><input type="checkbox" class="fg_chk" ${c.archived?'':'checked'} style="width:auto;flex:none;"><span style="flex:1;font-size:13px;min-width:0;">${escHtml(c.companyEn||'')}${c.archived?' <span style="opacity:.6">[archived]</span>':''}</span><input type="text" class="fg_no" placeholder="Invoice No." style="width:140px;flex:none;"><input type="text" class="fg_amt" inputmode="decimal" placeholder="HK$" style="width:100px;flex:none;"></div>`).join('');
+  }
+  $('#fee_gAll').addEventListener('click', ()=>document.querySelectorAll('#fee_groupList .fg_chk').forEach(c=>c.checked=true));
+  $('#fee_gNone').addEventListener('click', ()=>document.querySelectorAll('#fee_groupList .fg_chk').forEach(c=>c.checked=false));
+  async function saveFeeGroup(){
+    const rows = [...document.querySelectorAll('#fee_groupList .fee-grow')].filter(r=>r.querySelector('.fg_chk').checked);
+    if(!rows.length){ showToast('請至少揀一間公司'); return; }
+    const status = $('#fee_status').value, paidDate = $('#fee_paidDate').value, method = $('#fee_method').value, note = $('#fee_note').value.trim();
+    if(status === 'Paid'){
+      if(!paidDate){ showToast('已收款請填付款日期'); return; }
+      if(!method){ showToast('已收款請揀付款方法'); return; }
+    }
+    const items = [];
+    for(const r of rows){
+      const co = r.dataset.co, no = r.querySelector('.fg_no').value.trim(), amt = r.querySelector('.fg_amt').value.trim();
+      if(!no){ showToast(`請輸入 Invoice No.：${co}`); return; }
+      if(!amt || feeAmt(amt) <= 0){ showToast(`請輸入有效銀碼：${co}`); return; }
+      items.push({invoiceNo:no, company:co, amount:amt});
+    }
+    const nos = items.map(i=>i.invoiceNo.toLowerCase());
+    if(new Set(nos).size !== nos.length){ showToast('今次輸入嘅 Invoice No. 有重複'); return; }
+    const dups = items.filter(i=>feeRecords.some(x=>(x.invoiceNo||'').toLowerCase()===i.invoiceNo.toLowerCase()));
+    if(dups.length && !confirm(`以下 Invoice No. 已經存在：${dups.map(d=>d.invoiceNo).join(', ')}\n仍然儲存？`)) return;
+    items.forEach(i=>feeRecords.push({id: uid(), createdAt: new Date().toISOString(), ...i, status, paidDate: status==='Paid'?paidDate:'', method: status==='Paid'?method:'', note}));
+    logActivity('Add Comsec Fee (Group)', '🔒 (hidden)');
+    closeFeeModal(); renderFeePage(); await saveData(); showToast(`已新增 ${items.length} 張 Invoice`);
+  }
   async function saveFee(){
+    if(feeGroupName && !feeEditingId) return saveFeeGroup();
     const data = { invoiceNo: $('#fee_no').value.trim(), company: $('#fee_company').value.trim(), amount: $('#fee_amount').value.trim(),
       status: $('#fee_status').value, paidDate: $('#fee_paidDate').value, method: $('#fee_method').value, note: $('#fee_note').value.trim() };
     if(!data.invoiceNo){ showToast('請輸入 Invoice No.'); return; }
@@ -6867,14 +6961,16 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     const box = $('#feeSuggest'), q = $('#fee_company').value.trim().toLowerCase();
     const pool = [...companies.map(c=>({n:c.companyEn, z:c.companyZh})), ...feeRecords.map(x=>({n:x.company}))].filter(x=>x.n);
     const seen = new Set(), hits = [];
+    if(!feeEditingId){ const gc = {}; companies.forEach(c=>{ const g=(c.group||'').trim(); if(g) gc[g]=(gc[g]||0)+1; }); Object.keys(gc).sort().forEach(g=>{ if(!q || g.toLowerCase().includes(q) || 'group'.includes(q)) hits.push({g, n:'Group: '+g+'（'+gc[g]+' 間）'}); }); }
+    const nGroupHits = hits.length;
     pool.forEach(x=>{ const k = x.n.toLowerCase(); if(seen.has(k)) return; if(!q || k.includes(q) || (x.z||'').toLowerCase().includes(q)){ seen.add(k); hits.push(x); } });
-    hits.sort((a,b)=>a.n.localeCompare(b.n));
+    hits.sort((a,b)=>(!!b.g)-(!!a.g) || a.n.localeCompare(b.n));
     if(!hits.length){ box.style.display = 'none'; return; }
-    box.innerHTML = hits.slice(0,50).map(x=>`<div class="fee-sg" data-n="${escHtml(x.n)}" style="padding:8px 10px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--hair);">${escHtml(x.n)}${x.z?` <span style="color:var(--slate)">${escHtml(x.z)}</span>`:''}</div>`).join('');
-    box.querySelectorAll('.fee-sg').forEach(d=>{ d.addEventListener('mouseenter',()=>d.style.background='var(--paper)'); d.addEventListener('mouseleave',()=>d.style.background=''); d.addEventListener('mousedown', e=>{ e.preventDefault(); $('#fee_company').value = d.dataset.n; box.style.display = 'none'; }); });
+    box.innerHTML = hits.slice(0,50).map(x=>`<div class="fee-sg" data-n="${escHtml(x.n)}" ${x.g?`data-g="${escHtml(x.g)}"`:''} style="padding:8px 10px;${x.g?'font-weight:600;background:#f6efe9;':''}cursor:pointer;font-size:13px;border-bottom:1px solid var(--hair);">${escHtml(x.n)}${x.z?` <span style="color:var(--slate)">${escHtml(x.z)}</span>`:''}</div>`).join('');
+    box.querySelectorAll('.fee-sg').forEach(d=>{ d.addEventListener('mouseenter',()=>d.style.background='var(--paper)'); d.addEventListener('mouseleave',()=>d.style.background=''); d.addEventListener('mousedown', e=>{ e.preventDefault(); $('#fee_company').value = d.dataset.n; feeGroupName = d.dataset.g || null; refreshFeeGroup(); box.style.display = 'none'; }); });
     box.style.display = '';
   }
-  $('#fee_company').addEventListener('input', feeSuggest);
+  $('#fee_company').addEventListener('input', ()=>{ if(feeGroupName){ feeGroupName = null; refreshFeeGroup(); } feeSuggest(); });
   $('#fee_company').addEventListener('focus', feeSuggest);
   $('#fee_company').addEventListener('blur', ()=>{ $('#feeSuggest').style.display = 'none'; });
   $('#feeSearch').addEventListener('input', e=>{ feeQuery = e.target.value; renderFeePage(); });
